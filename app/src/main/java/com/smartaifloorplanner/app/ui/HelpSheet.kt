@@ -79,13 +79,15 @@ private fun helpSections(): List<HelpSection> = listOf(
         )
     ),
     HelpSection(
-        "🛋️", "Furniture catalog (111 free items)",
+        "🛋️", "Furniture catalog (118 free items)",
         listOf(
-            "• Tap 🛋️ Catalog to browse all 111 items across 14 categories — all free, no locked items. Use the category chips to filter.",
-            "• New items are placed in the selected room (or the last room on the current floor).",
+            "• Tap 🛋️ Catalog to slide open the inline catalog over the bottom of the plan — browse all 118 items across 14 categories, all free, no locked items.",
+            "• Search by name, tap a category chip, or switch between All, ★ Favorites and Recent. Tap ☆ on any card to save it as a favorite (stored on your device).",
+            "• Every card shows real measurements W×D×H plus floor footprint (doors & windows show W×H and sill height) in your chosen unit — tap the 📏 unit chip to change units everywhere.",
+            "• Tap a card to auto-place it in the selected room, or long-press a card and drag it onto the plan: furniture drops exactly where your finger is (clamped inside the room) and doors/windows snap to the nearest wall.",
+            "• New items include Pooja Mandir, Diya Stand, Meditation Mat, Pet Bed, Car, Grab Bar and EV Charger — plus stairs, spiral stairs, columns, railing, elevator and fireplace. Tap 🪜 Stairs on the toolbar to drop a staircase straight into the current room.",
             "• Drag a selected item to move it. Drag the blue corner handles to resize; drag the orange dot to rotate (5° steps).",
-            "• Property bar: − Smaller / ＋ Bigger, ✏️ Size & colour for exact width, depth, height, rotation presets, colour swatches and a 🎨 Custom HSV colour picker, ⧉ Copy, 🗑 Delete.",
-            "• Tap 🪜 Stairs to drop a staircase straight into the current room; also inside Catalog (stairs, spiral stairs, columns, railing, elevator, fireplace…)."
+            "• Property bar: − Smaller / ＋ Bigger, ✏️ Size & colour for exact width, depth, height, rotation presets, catalog size reference and ↺ Reset size, colour swatches and a 🎨 Custom HSV colour picker, ⧉ Copy, 🗑 Delete."
         )
     ),
     HelpSection(
@@ -121,11 +123,16 @@ private fun helpSections(): List<HelpSection> = listOf(
         listOf(
             "Open ✨ AI in the editor and type a command or tap a suggestion. Examples:",
             "• \"Design a modern 2BHK apartment\" · \"Scandinavian 1BHK\" · \"Luxury 3BHK\" · \"Two-storey duplex\" · \"Terrace villa\" — generates a complete furnished home with palette, doors, windows and cost estimate (replaces the canvas; Undo ↶ restores it).",
-            "• \"Design a 12x14 luxury bedroom\" · \"Design a boho living room in Japandi style\" — single room with exact size and palette.",
-            "• \"Design my living room\" · \"Design my bedroom\" · \"Design my office\" — furnishes that room (creates it if missing).",
-            "• \"Makeover in Japandi style\" · \"Restyle the kitchen in coastal style\" · \"Refurnish in luxury style\" — AI makeover (refurnish replaces furniture too).",
-            "• \"Analyze my plan\" — AI plan check with a score, grade and improvement tips.",
-            "• \"Switch to night lighting\" · \"golden hour lighting\" · \"studio lighting\" · \"cozy lighting\" — sets the 3D lighting mood.",
+            "• \"Design a 3BHK with pooja room, study, balcony & parking for a family of 5\" — adds the requested Pooja Room, Study Room, Balcony, Parking bay and extra bedrooms automatically.",
+            "• \"Design a 12x14 luxury bedroom\" · \"Design a boho living room in Japandi style\" · \"Design a vastu 2BHK\" — single room or full home with exact size, palette and requirements.",
+            "• \"Design my living room\" · \"Design my bedroom\" · \"Design my study room\" — furnishes that room (creates it if missing).",
+            "• \"Makeover in Japandi style\" · \"Restyle the kitchen in coastal style\" · \"Refurnish in luxury style\" · \"Redesign the master bedroom in coastal style\" — AI makeover (refurnish replaces furniture too).",
+            "• \"Analyze my plan\" · \"Score breakdown\" — AI plan check with score, grade, score breakdown bars and improvement tips.",
+            "• \"Vastu check\" · \"Feng shui tips\" — traditional rule-based compass-zone guidance for your room positions (advisory only, never edits the plan).",
+            "• \"Compare Modern and Coastal\" · \"Japandi vs Bohemian\" — side-by-side style comparison; apply either one afterwards.",
+            "• \"Make it pet friendly\" — adds a pet bed and pet-friendly touches. \"Make it wheelchair accessible\" — widens doors to ≥95 cm, removes loose rugs and adds grab bars in bathrooms.",
+            "• \"Add a pooja room\" · \"Add a study room\" · \"Add a balcony\" · \"Add parking\" — fully furnished lifestyle rooms (mandir, diyas & mats; desk, chair & bookshelf; outdoor seating & planters; car, EV charger & planter).",
+            "• \"Switch to night lighting\" · \"golden hour lighting\" · \"studio lighting\" · \"cozy lighting\" — sets the 3D lighting mood and keeps it when AI replaces your plan.",
             "• \"Add a sofa to the living room\" · \"Add a window to the bedroom\" · \"Add a door to the kitchen\" · \"Add stairs\".",
             "• \"Add a kitchen\" · \"Add a bathroom\" · \"Add a corridor\" — new rooms with sensible size and openings.",
             "• \"Paint the walls blue\" · \"Paint all walls white\" · \"Change the floor to oak wood\" · \"Make the sofa green\".",
@@ -141,10 +148,11 @@ private fun helpSections(): List<HelpSection> = listOf(
         "🎨", "AI Studio — makeovers, plan check & moodboards",
         listOf(
             "Open ✨ AI → 🎨 AI Studio tab in the editor (everything is offline, private and free).",
-            "• 🔍 AI Plan Check scores your plan out of 100 with a grade, design tips, room/area counts, light fixtures, windows, doors and indicative cost. It updates live as you edit.",
+            "• 🔍 AI Plan Check scores your plan out of 100 with a grade, score breakdown bars (Furnishing, Daylight, Lighting, Flow & labels, Palette, Greenery & extras) and design tips. It updates live as you edit.",
             "• 🎨 AI Makeover: pick one of the 12 looks (Modern, Scandinavian, Minimalist, Industrial, Japandi, Bohemian, Luxury, Indian, Coastal, Mid-Century, Kids, Outdoor), choose All rooms or a single room, then tap Makeover (repaint walls/floors + recolour furniture) or Refurnish (also replaces loose furniture). Stairs, columns, pools and partitions are kept. Undo ↶ restores the old look.",
-            "• 💡 3D Lighting Moods: Day, Golden, Night, Studio and Cozy — change sky colour, sun angle, ambient light and tint in 3D and saved renders. Also available from the 3D view's mood bar and ⋮ → Project settings.",
-            "• ✨ One-tap AI Designs: complete homes and rooms such as Modern 2BHK, Scandinavian 1BHK, Luxury 3BHK, Japandi studio, Terrace villa and Duplex.",
+            "• ⚖️ Compare Two Looks: put the selected style head-to-head with any other style (palette, walls, floor, tagline) and apply either one to all rooms or the chosen room in a tap.",
+            "• 💡 3D Lighting Moods: Day, Golden, Night, Studio and Cozy — change sky colour, sun angle, ambient light and tint in 3D and saved renders. Also available from the 3D view's mood bar and ⋮ → Project settings. Your lighting mood is kept when an AI design replaces the plan.",
+            "• ✨ One-tap AI Designs: complete homes and rooms such as Modern 2BHK, Scandinavian 1BHK, Luxury 3BHK, Japandi studio, Terrace villa, Duplex, 3BHK with pooja room & study and Pet-friendly 2BHK for a family of 4.",
             "• 🖼️ AI Moodboard: exports a 1080×1440 concept board in the selected makeover style with colour palette, floor finish, mini floor plan, design notes, key pieces and indicative cost — Save PNG (Pictures/Smart AI Floor Planner), Share or export PDF (Downloads). No watermark.",
             "• Home screen ✨ AI Design Studio card: type any prompt, pick a style chip or tap a quick idea to generate a plan instantly; search finds styles, templates and gallery designs."
         )
@@ -229,7 +237,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Privacy & data safety dialog is in Home → ⚙️ Settings → 🔒 Privacy.",
             "• Support, comments & bug reports: dethlive@gmail.com",
             "• Privacy policy: https://binoy6969.github.io/Binoy6969/",
-            "• Smart AI Floor Planner 1.2.0 — 100% free, made for Android 7.0+."
+            "• Smart AI Floor Planner 1.3.0 — 100% free, made for Android 7.0+."
         )
     )
 )
@@ -296,7 +304,7 @@ fun HelpSheetContent() {
             item {
                 SelectionContainer {
                     Text(
-                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner 1.2.0",
+                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner 1.3.0",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)

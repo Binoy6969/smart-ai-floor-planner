@@ -8,6 +8,7 @@ Smart AI Floor Planner ("the App", "we", "us") respects your privacy. The App is
 ## 1. Information stored on your device
 - Floor plans, rooms, furniture, walls, doors, windows, labels, floors and project names are stored locally in app-private storage.
 - Measurement unit preference is stored locally.
+- Catalog favorites and recently used catalog items are stored locally.
 - If cloud AI is enabled: provider, endpoint, model and API key are stored locally. The API key is encrypted with Android Keystore and excluded from cloud backup/device transfer.
 - We do not receive or store your projects on any developer server. There are no accounts.
 

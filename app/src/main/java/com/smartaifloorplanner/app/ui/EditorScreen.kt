@@ -5,9 +5,11 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,23 +65,36 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.smartaifloorplanner.app.ai.Assistant
 import com.smartaifloorplanner.app.ai.AssistantMessage
 import com.smartaifloorplanner.app.ai.AssistantReply
+import com.smartaifloorplanner.app.data.AiDesigner
 import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.CatalogItem
+import com.smartaifloorplanner.app.data.CatalogPrefs
 import com.smartaifloorplanner.app.data.Estimate
 import com.smartaifloorplanner.app.data.Exporter
 import com.smartaifloorplanner.app.data.Finishes
@@ -105,8 +121,12 @@ import com.smartaifloorplanner.app.data.floorRooms
 import com.smartaifloorplanner.app.data.floorPartitions
 import com.smartaifloorplanner.app.data.floorItems
 import com.smartaifloorplanner.app.data.formatArea
+import com.smartaifloorplanner.app.data.formatDims
+import com.smartaifloorplanner.app.data.formatFootprint
 import com.smartaifloorplanner.app.data.formatLen
 import com.smartaifloorplanner.app.data.formatLenShort
+import com.smartaifloorplanner.app.data.formatWH
+import com.smartaifloorplanner.app.data.nearestWallAnywhere
 import com.smartaifloorplanner.app.data.openingsInRoom
 import com.smartaifloorplanner.app.data.parseLenToCm
 import com.smartaifloorplanner.app.data.roomOf
@@ -117,9 +137,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 private val FLOOR_TYPES = Finishes.floorTypes
 private val OPENING_COLORS = listOf(
@@ -128,6 +150,9 @@ private val OPENING_COLORS = listOf(
     0xFFEF5350.toInt(), 0xFFFFB74D.toInt(), 0xFFFFD54F.toInt(), 0xFF4DB6AC.toInt(),
     0xFF64B5F6.toInt(), 0xFF9575CD.toInt(), 0xFFF06292.toInt(), 0xFFA1887F.toInt()
 )
+
+/** An in-progress drag of a catalog card onto the 2D plan. [window] is in window pixels. */
+private data class CatalogDrag(val item: CatalogItem, val window: Offset, val overPlan: Boolean)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -176,6 +201,14 @@ fun EditorScreen(
     var autoRotate3D by remember { mutableStateOf(false) }
     var traceOpen by remember { mutableStateOf(false) }
     var estimateOpen by remember { mutableStateOf(false) }
+    var viewport by remember { mutableStateOf<PlanViewport?>(null) }
+    var catalogDrag by remember { mutableStateOf<CatalogDrag?>(null) }
+    var catalogPanelTopWindow by remember { mutableFloatStateOf(0f) }
+    var rootWindowOrigin by remember { mutableStateOf(Offset.Zero) }
+    var composeRootWindowOrigin by remember { mutableStateOf(Offset.Zero) }
+    val catalogPrefs = remember { CatalogPrefs(context.applicationContext) }
+    var catalogFavorites by remember { mutableStateOf(catalogPrefs.favorites()) }
+    var catalogRecents by remember { mutableStateOf(catalogPrefs.recents()) }
 
     val assistant = remember { Assistant(context.applicationContext) }
 
@@ -297,6 +330,8 @@ fun EditorScreen(
 
     BackHandler {
         when {
+            catalogDrag != null -> catalogDrag = null
+            catalogOpen -> catalogOpen = false
             pendingOpening != null -> pendingOpening = null
             mode != EditorMode.Select -> {
                 mode = EditorMode.Select
@@ -315,6 +350,7 @@ fun EditorScreen(
     val floorRooms = project.rooms.filter { it.floor == activeFloor }
 
     fun addFromCatalog(c: CatalogItem) {
+        catalogRecents = catalogPrefs.markRecent(c.id)
         if (c.isOpening) {
             pendingOpening = c
             mode = EditorMode.Select
@@ -352,6 +388,46 @@ fun EditorScreen(
         mode = EditorMode.Select
         pendingOpening = null
         toast("Placed ${c.name} on Floor ${activeFloor + 1}")
+    }
+
+    /** Drop a catalog item at a world (cm) point — used by drag-and-drop from the catalog panel. */
+    fun addFromCatalogAt(c: CatalogItem, wx: Float, wy: Float): Boolean {
+        catalogRecents = catalogPrefs.markRecent(c.id)
+        if (c.isOpening) {
+            val near = project.nearestWallAnywhere(wx, wy, 170f, activeFloor) ?: return false
+            val (room, wall, pos) = near
+            val o = Furnish.makeOpening(room, c.id, wall, clampPos(room, wall, c.w, pos)) ?: return false
+            commit(project.copy(openings = project.openings + o))
+            selectedOpeningId = o.id
+            selectedRoomId = null; selectedItemId = null; selectedPartitionId = null; selectedLabelId = null
+            catalogOpen = false; is3D = false; mode = EditorMode.Select; pendingOpening = null
+            toast("Placed ${c.name} on the ${Exporter.wallName(wall)} wall — drag to slide")
+            return true
+        }
+        var p = project
+        var rooms = p.rooms.filter { it.floor == activeFloor }
+        if (rooms.isEmpty()) {
+            val nr = Room(name = "Room 1", x = 0f, y = 0f, w = 460f, h = 420f, floor = activeFloor)
+            p = p.copy(
+                rooms = p.rooms + nr,
+                openings = p.openings + Furnish.defaultOpenings(nr, "living"),
+                floorCount = maxOf(p.floorCount, activeFloor + 1)
+            )
+            rooms = listOf(nr)
+        }
+        val target: Room = rooms.lastOrNull { it.contains(wx, wy) }
+            ?: rooms.minByOrNull { val dx = it.cx - wx; val dy = it.cy - wy; dx * dx + dy * dy } ?: return false
+        val halfW = minOf(c.w / 2f + 4f, target.w / 2f)
+        val halfD = minOf(c.d / 2f + 4f, target.h / 2f)
+        val x = wx.coerceIn(target.x + halfW, target.x + target.w - halfW)
+        val y = wy.coerceIn(target.y + halfD, target.y + target.h - halfD)
+        val item = Furnish.makeItem(c.id, x, y, 0f)?.copy(floor = activeFloor) ?: return false
+        commit(p.copy(items = p.items + item))
+        selectedItemId = item.id
+        selectedRoomId = null; selectedOpeningId = null; selectedPartitionId = null; selectedLabelId = null
+        catalogOpen = false; is3D = false; mode = EditorMode.Select; pendingOpening = null
+        toast("Dropped ${c.name} on Floor ${activeFloor + 1} — drag to fine-tune")
+        return true
     }
 
     fun placeOpening(roomId: String, wall: Int, pos: Float) {
@@ -595,7 +671,7 @@ fun EditorScreen(
 
     fun loadGallery(design: GalleryDesign) {
         val built = Gallery.build(design)
-        commit(built.copy(id = project.id, updatedAt = System.currentTimeMillis()))
+        commit(AiDesigner.adoptDesign(project, built))
         activeFloor = 0
         clearSelection()
         pendingOpening = null
@@ -829,6 +905,8 @@ fun EditorScreen(
                             sceneView = null
                             pendingOpening = null
                             autoRender = false
+                            catalogOpen = false
+                            catalogDrag = null
                             clearSelection()
                         }
                     ) {
@@ -940,6 +1018,10 @@ fun EditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .onGloballyPositioned {
+                    rootWindowOrigin = it.positionInWindow()
+                    composeRootWindowOrigin = it.positionInWindow() - it.positionInRoot()
+                }
         ) {
             if (is3D) {
                 Scene3D(
@@ -1051,6 +1133,7 @@ fun EditorScreen(
                     selectedOpeningId = selectedOpeningId,
                     selectedPartitionId = selectedPartitionId,
                     selectedLabelId = selectedLabelId,
+                    onViewport = { viewport = it },
                     onSelectItem = { selectedItemId = it },
                     onSelectRoom = { selectedRoomId = it },
                     onSelectOpening = { selectedOpeningId = it },
@@ -1495,15 +1578,84 @@ fun EditorScreen(
                     }
                 }
             }
-        }
-    }
-
-    if (catalogOpen) {
-        ModalBottomSheet(
-            onDismissRequest = { catalogOpen = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
-            CatalogSheet(unit = unit, initialCategory = catalogCategory, onPick = { addFromCatalog(it) })
+            if (catalogOpen && !is3D) {
+                CatalogPanel(
+                    unit = unit,
+                    initialCategory = catalogCategory,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    favorites = catalogFavorites,
+                    recents = catalogRecents,
+                    rootWindowOrigin = composeRootWindowOrigin,
+                    onTopChanged = { y -> if (abs(y - catalogPanelTopWindow) > 1f) catalogPanelTopWindow = y },
+                    onClose = { catalogOpen = false; catalogDrag = null },
+                    onToggleFavorite = { id -> catalogFavorites = catalogPrefs.toggleFavorite(id) },
+                    onPick = { addFromCatalog(it) },
+                    onDragStart = { item, windowPos ->
+                        catalogDrag = CatalogDrag(item, windowPos, catalogPanelTopWindow > 0f && windowPos.y < catalogPanelTopWindow)
+                    },
+                    onDragMove = { windowPos ->
+                        catalogDrag = catalogDrag?.let {
+                            it.copy(window = windowPos, overPlan = catalogPanelTopWindow > 0f && windowPos.y < catalogPanelTopWindow)
+                        }
+                    },
+                    onDragEnd = { item, windowPos ->
+                        catalogDrag = null
+                        val vp = viewport
+                        val overPlan = catalogPanelTopWindow > 0f && windowPos.y < catalogPanelTopWindow
+                        var placed = false
+                        if (overPlan && vp != null) {
+                            val w = vp.toWorld(windowPos)
+                            placed = addFromCatalogAt(item, w.x, w.y)
+                        }
+                        if (!placed) {
+                            if (item.isOpening) {
+                                // Not near a wall (or no viewport yet): fall back to tap-to-place.
+                                pendingOpening = item
+                                mode = EditorMode.Select
+                                clearSelection()
+                                catalogOpen = false
+                                is3D = false
+                                toast("Drop wasn't near a wall — tap a wall on Floor ${activeFloor + 1} to place ${item.name}")
+                            } else if (overPlan) {
+                                addFromCatalog(item)
+                            }
+                        }
+                    },
+                    onDragCancel = { catalogDrag = null }
+                )
+            }
+            catalogDrag?.let { drag ->
+                val local = drag.window - rootWindowOrigin
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .offset { IntOffset((local.x - 52f).roundToInt(), (local.y - 96f).roundToInt()) }
+                        .zIndex(20f),
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (drag.overPlan) Color(0xFFE3F2FD) else MaterialTheme.colorScheme.surface,
+                    tonalElevation = 8.dp,
+                    shadowElevation = 10.dp,
+                    border = if (drag.overPlan) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(drag.item.emoji, fontSize = 30.sp)
+                        Text(
+                            if (drag.overPlan) "Drop to place" else drag.item.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (drag.item.isOpening) formatWH(drag.item.w, drag.item.h, unit)
+                            else formatDims(drag.item.w, drag.item.d, drag.item.h, unit),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -1875,7 +2027,18 @@ private fun ItemPropertyBar(
                 TextButton(onClick = onDelete) { Text("🗑") }
             }
             Text(
-                "${formatLen(item.w, unit)} × ${formatLen(item.d, unit)} • H ${formatLen(item.h, unit)} • ${item.rotation.toInt()}° • drag to move, drag blue corners to resize, orange dot to rotate",
+                "📐 ${formatDims(item.w, item.d, item.h, unit)} • footprint ${formatFootprint(item.w, item.d, unit)} • ${item.rotation.toInt()}°",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                buildString {
+                    append("Drag to move • blue corners resize • orange dot rotates")
+                    if (catalogItem != null && (abs(item.w - catalogItem.w) > 0.5f || abs(item.d - catalogItem.d) > 0.5f || abs(item.h - catalogItem.h) > 0.5f)) {
+                        append(" • catalog size ${formatDims(catalogItem.w, catalogItem.d, catalogItem.h, unit)}")
+                    }
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1933,6 +2096,26 @@ private fun ItemEditSheet(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (catalogItem != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Catalog default: ${formatDims(catalogItem.w, catalogItem.d, catalogItem.h, unit)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = {
+                    widthText = unitInput(catalogItem.w, unit)
+                    depthText = unitInput(catalogItem.d, unit)
+                    heightText = unitInput(catalogItem.h, unit)
+                    rotation = 0f
+                    error = null
+                }) { Text("↺ Reset size") }
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -2196,85 +2379,252 @@ private fun OpeningPropertyBar(
 }
 
 @Composable
-private fun CatalogSheet(
+private fun CatalogPanel(
     unit: LengthUnit,
     initialCategory: String,
-    onPick: (CatalogItem) -> Unit
+    favorites: Set<String>,
+    recents: List<String>,
+    rootWindowOrigin: Offset,
+    modifier: Modifier = Modifier,
+    onTopChanged: (Float) -> Unit,
+    onClose: () -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onPick: (CatalogItem) -> Unit,
+    onDragStart: (CatalogItem, Offset) -> Unit,
+    onDragMove: (Offset) -> Unit,
+    onDragEnd: (CatalogItem, Offset) -> Unit,
+    onDragCancel: () -> Unit
 ) {
-    var category by remember { mutableStateOf(if (initialCategory in Catalog.categories) initialCategory else "All") }
-    val filtered = remember(category) {
-        if (category == "All") Catalog.items else Catalog.items.filter { it.category == category }
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 16.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Catalog", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("${Catalog.items.size} items • all free", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+    val chipCategories = remember { listOf("All", "★ Favorites", "Recent") + Catalog.categories.filter { it != "All" } }
+    var category by remember { mutableStateOf(if (initialCategory in chipCategories) initialCategory else "All") }
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(category, query, favorites, recents) {
+        val q = query.trim().lowercase(Locale.ROOT)
+        val base = when (category) {
+            "★ Favorites" -> Catalog.items.filter { it.id in favorites }
+            "Recent" -> recents.mapNotNull { Catalog.find(it) }
+            "All" -> Catalog.items
+            else -> Catalog.items.filter { it.category == category }
         }
-        Text(
-            "Doors & windows are placed on walls — pick one, then tap any wall in the plan.",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(6.dp))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(Catalog.categories) { cat ->
-                FilterChip(
-                    selected = category == cat,
-                    onClick = { category = cat },
-                    label = { Text(cat) }
+        if (q.isEmpty()) base else base.filter {
+            it.name.lowercase(Locale.ROOT).contains(q) || it.category.lowercase(Locale.ROOT).contains(q)
+        }
+    }
+    Surface(
+        modifier = modifier
+            .imePadding()
+            .fillMaxWidth()
+            .fillMaxHeight(0.60f)
+            .onGloballyPositioned { onTopChanged(it.positionInWindow().y) },
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 6.dp,
+        shadowElevation = 14.dp
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier
+                        .width(42.dp)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.outlineVariant)
                 )
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            modifier = Modifier
-                .heightIn(max = 430.dp)
-                .padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(filtered, key = { it.id }) { c ->
-                Card(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("🛋️ Catalog", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Text(
+                    "${filtered.size} of ${Catalog.items.size} • all free",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                TextButton(onClick = onClose) { Text("Done") }
+            }
+            Text(
+                "Tap to auto-place, or long-press a card and drag it onto the plan to drop it exactly where you want. Doors & windows snap to the nearest wall.",
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                placeholder = { Text("Search items — sofa, lamp, pooja…", style = MaterialTheme.typography.bodySmall) },
+                leadingIcon = { Text("🔍", modifier = Modifier.padding(start = 10.dp)) },
+                trailingIcon = if (query.isNotEmpty()) {
+                    { TextButton(onClick = { query = "" }) { Text("✕") } }
+                } else null,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                shape = RoundedCornerShape(16.dp),
+                textStyle = MaterialTheme.typography.bodyMedium
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(chipCategories) { cat ->
+                    FilterChip(
+                        selected = category == cat,
+                        onClick = { category = cat },
+                        label = {
+                            Text(
+                                cat,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    )
+                }
+            }
+            if (filtered.isEmpty()) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onPick(c) },
-                    shape = RoundedCornerShape(14.dp)
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp, horizontal = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(c.emoji, fontSize = 28.sp)
-                        Text(
-                            c.name,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            if (c.isOpening) "${formatLenShort(c.w, unit)} wide"
-                            else "${formatLenShort(c.w, unit)}×${formatLenShort(c.d, unit)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                    Text(
+                        when (category) {
+                            "★ Favorites" -> "No favourites yet — tap ☆ on any item to save it here."
+                            "Recent" -> "Items you place will show up here for quick reuse."
+                            else -> if (query.isNotBlank()) "No item matches \"$query\"." else "No items in this category."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    )
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 12.dp)
+                ) {
+                    items(filtered, key = { it.id }) { c ->
+                        CatalogCard(
+                            c = c,
+                            unit = unit,
+                            favorite = c.id in favorites,
+                            rootWindowOrigin = rootWindowOrigin,
+                            onPick = { onPick(c) },
+                            onToggleFavorite = { onToggleFavorite(c.id) },
+                            onDragStart = onDragStart,
+                            onDragMove = onDragMove,
+                            onDragEnd = onDragEnd,
+                            onDragCancel = onDragCancel
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CatalogCard(
+    c: CatalogItem,
+    unit: LengthUnit,
+    favorite: Boolean,
+    rootWindowOrigin: Offset,
+    onPick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDragStart: (CatalogItem, Offset) -> Unit,
+    onDragMove: (Offset) -> Unit,
+    onDragEnd: (CatalogItem, Offset) -> Unit,
+    onDragCancel: () -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
+    var cardPosInRoot by remember { mutableStateOf(Offset.Zero) }
+    val curRootWindowOrigin by rememberUpdatedState(rootWindowOrigin)
+    val curOnDragStart by rememberUpdatedState(onDragStart)
+    val curOnDragMove by rememberUpdatedState(onDragMove)
+    val curOnDragEnd by rememberUpdatedState(onDragEnd)
+    val curOnDragCancel by rememberUpdatedState(onDragCancel)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { cardPosInRoot = it.positionInRoot() }
+            .pointerInput(c.id) {
+                var dragWindow = Offset.Zero
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { offset ->
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        dragWindow = curRootWindowOrigin + cardPosInRoot + offset
+                        curOnDragStart(c, dragWindow)
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        dragWindow += dragAmount
+                        curOnDragMove(dragWindow)
+                    },
+                    onDragEnd = { curOnDragEnd(c, dragWindow) },
+                    onDragCancel = { curOnDragCancel() }
+                )
+            }
+            .clickable { onPick() },
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, end = 4.dp, top = 22.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(c.emoji, fontSize = 26.sp)
+                Text(
+                    c.name,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    if (c.isOpening) formatWH(c.w, c.h, unit) else formatDims(c.w, c.d, c.h, unit),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    fontSize = 10.sp
+                )
+                Text(
+                    if (c.isOpening) "sill ${formatLenShort(c.sill, unit)}" else "⌂ ${formatFootprint(c.w, c.d, unit)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    fontSize = 9.sp
+                )
+            }
+            Text(
+                if (favorite) "★" else "☆",
+                color = if (favorite) Color(0xFFF5A623) else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 18.sp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .clip(CircleShape)
+                    .clickable(onClick = onToggleFavorite)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
         }
     }
 }

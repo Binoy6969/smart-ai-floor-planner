@@ -1,5 +1,7 @@
 package com.smartaifloorplanner.app.data
 
+import android.content.Context
+
 data class CatalogItem(
     val id: String,
     val name: String,
@@ -269,7 +271,22 @@ object Catalog {
         CatalogItem("swing", "Garden Swing", "Outdoor", "\uD83E\uDE81", 120f, 70f, 180f,
             listOf(0xFF8D6E63.toInt(), 0xFF80DEEA.toInt())),
         CatalogItem("fire_pit", "Fire Pit", "Outdoor", "\uD83D\uDD25", 90f, 90f, 35f,
-            listOf(0xFF6D4C41.toInt(), 0xFF90A4AE.toInt(), 0xFF424242.toInt()))
+            listOf(0xFF6D4C41.toInt(), 0xFF90A4AE.toInt(), 0xFF424242.toInt())),
+        // Indian heritage & wellness additions (original shapes/colours)
+        CatalogItem("pooja_mandir", "Pooja Mandir", "Decor", "\uD83D\uDED5", 90f, 45f, 180f,
+            listOf(0xFF8D6E63.toInt(), 0xFFD7B899.toInt(), 0xFFC9A227.toInt())),
+        CatalogItem("diya_stand", "Diya Stand", "Decor", "\uD83E\uDE94", 25f, 25f, 65f,
+            listOf(0xFFC9A227.toInt(), 0xFFB87333.toInt(), 0xFF8D6E63.toInt())),
+        CatalogItem("meditation_mat", "Meditation Mat", "Decor", "\uD83E\uDDD8", 180f, 60f, 2f,
+            listOf(0xFF8FA98F.toInt(), 0xFFD7CCC8.toInt(), 0xFF80CBC4.toInt(), 0xFFCE93D8.toInt())),
+        CatalogItem("pet_bed", "Pet Bed", "Outdoor", "\uD83D\uDC3E", 70f, 55f, 20f,
+            listOf(0xFFBCAAA4.toInt(), 0xFFE6C86E.toInt(), 0xFF90CAF9.toInt(), 0xFFA5D6A7.toInt())),
+        CatalogItem("car", "Car", "Outdoor", "\uD83D\uDE97", 180f, 430f, 150f,
+            listOf(0xFFECEFF1.toInt(), 0xFF90A4AE.toInt(), 0xFFEF9A9A.toInt(), 0xFF80CBC4.toInt())),
+        CatalogItem("grab_bar", "Grab Bar", "Bath", "\u267F", 45f, 8f, 6f,
+            listOf(0xFFCFD8DC.toInt(), 0xFFECEFF1.toInt(), 0xFFB0BEC5.toInt())),
+        CatalogItem("ev_charger", "EV Charger", "Appliances", "\u26A1", 25f, 12f, 40f,
+            listOf(0xFFECEFF1.toInt(), 0xFF37474F.toInt(), 0xFF80DEEA.toInt()))
     )
 
     val categories: List<String> = listOf("All") + items.map { it.category }.distinct()
@@ -324,7 +341,11 @@ object Catalog {
             "garden table" to "patio_table", "outdoor table" to "patio_table", "swing" to "swing",
             "fire pit" to "fire_pit", "chabutra" to "fire_pit", "french door" to "door_french",
             "garage" to "door_garage", "glass door" to "door_glass_slide", "bay window" to "window_bay",
-            "floor-to-ceiling" to "window_floor", "floor window" to "window_floor", "archway opening" to "archway_open"
+            "floor-to-ceiling" to "window_floor", "floor window" to "window_floor", "archway opening" to "archway_open",
+            "mandir" to "pooja_mandir", "puja" to "pooja_mandir", "pooja" to "pooja_mandir", "temple" to "pooja_mandir",
+            "diya" to "diya_stand", "lamp stand" to "diya_stand", "yoga mat" to "meditation_mat", "meditation" to "meditation_mat",
+            "pet bed" to "pet_bed", "dog bed" to "pet_bed", "cat bed" to "pet_bed", "car" to "car",
+            "grab bar" to "grab_bar", "handrail" to "grab_bar", "ev charger" to "ev_charger", "charger" to "ev_charger"
         )
         syn.entries.filter { t.contains(it.key) }.maxByOrNull { it.key.length }?.let { return byId[it.value] }
         return null
@@ -402,4 +423,35 @@ fun colorNameArgb(name: String): Int? {
         "gold" to 0xFFE6C86E.toInt(), "silver" to 0xFFCFD8DC.toInt()
     )
     return map.entries.filter { t.contains(it.key) }.maxByOrNull { it.key.length }?.value
+}
+
+/**
+ * Local-only catalog helpers: starred favourites and recently used items.
+ * Stored on device in SharedPreferences — no account, no network.
+ */
+class CatalogPrefs(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("catalog_prefs", Context.MODE_PRIVATE)
+
+    fun favorites(): Set<String> = prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
+
+    fun isFavorite(id: String): Boolean = id in favorites()
+
+    fun toggleFavorite(id: String): Set<String> {
+        val next = favorites().toMutableSet()
+        if (!next.add(id)) next.remove(id)
+        prefs.edit().putStringSet("favorites", next).apply()
+        return next
+    }
+
+    fun recents(): List<String> {
+        val raw = prefs.getString("recents", "") ?: ""
+        if (raw.isBlank()) return emptyList()
+        return raw.split(",").filter { Catalog.find(it) != null }
+    }
+
+    fun markRecent(id: String): List<String> {
+        val next = (listOf(id) + recents().filterNot { it == id }).take(12)
+        prefs.edit().putString("recents", next.joinToString(",")).apply()
+        return next
+    }
 }

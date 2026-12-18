@@ -181,16 +181,17 @@ class Assistant(private val context: Context) {
     private fun fallback(input: String): String {
         return "I can design and edit your home right here, for free. Try one of these:\n" +
             "• \"Design a modern 2BHK apartment\" or \"Scandinavian 12x14 bedroom\"\n" +
-            "• \"Makeover in Japandi style\" or \"Refurnish in luxury style\"\n" +
-            "• \"Analyze my plan\" — AI plan check score + tips\n" +
+            "• \"Design a 3BHK with pooja room, study, balcony & parking for a family of 5\"\n" +
+            "• \"Makeover in Japandi style\" or \"Refurnish in luxury style\" or \"Redesign the bedroom in coastal style\"\n" +
+            "• \"Analyze my plan\" or \"Score breakdown\" — AI plan check + tips\n" +
+            "• \"Vastu check\" or \"Feng shui tips\" — traditional zone guidance\n" +
+            "• \"Compare Japandi and Bohemian styles\"\n" +
+            "• \"Make it pet friendly\" or \"Make it wheelchair accessible\"\n" +
             "• \"Switch to night lighting\" / \"golden hour lighting\"\n" +
-            "• \"Add a sofa to the bedroom\"\n" +
-            "• \"Paint the walls blue\"\n" +
-            "• \"Make the room 5x4\"\n" +
-            "• \"Add a kitchen\" or \"Add a bathroom\" or \"Add a corridor\"\n" +
-            "• \"Flip the doors outward\"\n" +
-            "• \"Add a partition wall\" or \"Add a label Living area\"\n" +
-            "• \"Add a floor\" or \"Add stairs to the corridor\"\n" +
+            "• \"Add a sofa to the bedroom\" / \"Paint the walls blue\" / \"Make the room 5x4\"\n" +
+            "• \"Add a pooja room\" / \"Add a study room\" / \"Add a balcony\" / \"Add parking\"\n" +
+            "• \"Add a kitchen\" or \"Add a corridor\" / \"Flip the doors outward\"\n" +
+            "• \"Add a partition wall\" or \"Add a label Living area\" / \"Add a floor\"\n" +
             "• \"Add a roof for 3D\" or \"Remove the roof\"\n" +
             "• \"Estimate my project cost\" — free BOQ estimate\n" +
             "• \"What's in my project?\"\n" +
@@ -354,12 +355,57 @@ class Assistant(private val context: Context) {
             }
         }
 
-        // AI plan check / score (rule-based, works offline)
-        if (Regex("\\b(plan check|check (?:my |the )?plan|analy[sz]e|analysis|review|score|rate my|audit|inspect|feedback|critique)\\b").containsMatchIn(t) &&
-            colorNameArgb(t) == null &&
-            Regex("\\b(plan|project|home|design|layout|room|house|apartment|space|it|this)\\b").containsMatchIn(t)
+        // Traditional vastu / feng shui zone guidance (advisory only, does not edit the plan)
+        if (Regex("\\b(vastu|vaastu|feng ?shui|fengshui)\\b").containsMatchIn(t) &&
+            !Regex("\\b(design|create|generate|build|plan)\\b.*(?:[1-4]\\s*-?\\s*bhk|home|house|apartment|flat|villa|duplex|room)").containsMatchIn(t)
         ) {
+            val isFengShui = Regex("\\b(feng ?shui|fengshui)\\b").containsMatchIn(t)
+            return AssistantReply(AiDesigner.vastuReport(project, isFengShui), project)
+        }
+
+        // AI plan check / score (rule-based, works offline)
+        if (Regex("\\b(plan check|check (?:my |the )?plan|analy[sz]e|analysis|review|score|rate my|audit|inspect|feedback|critique|why (?:is|did)|improve|suggest improvements|what should i)\\b").containsMatchIn(t) &&
+            colorNameArgb(t) == null &&
+            (Regex("\\b(plan|project|home|design|layout|room|house|apartment|space|it|this|score)\\b").containsMatchIn(t) ||
+                Regex("\\b(improve|suggest improvements)\\b").containsMatchIn(t))
+        ) {
+            if (Regex("\\b(breakdown|detailed|detail|explain|why|how (?:is|was) (?:my )?score|score report)\\b").containsMatchIn(t)) {
+                return AssistantReply(AiDesigner.analysisDetail(project), project)
+            }
             return AssistantReply(AiDesigner.analysisText(project), project)
+        }
+
+        // Style comparison ("compare Japandi and Bohemian", "modern vs coastal")
+        if (Regex("\\b(compare|comparison|versus|vs\\.?|difference between|which is better)\\b").containsMatchIn(t) ||
+            (Regex("\\bor\\b").containsMatchIn(t) && AiDesigner.detectStyles(t).size >= 2 && Regex("\\bstyle\\b").containsMatchIn(t))
+        ) {
+            val pair = AiDesigner.detectStyles(t).distinctBy { it.id }
+            if (pair.size >= 2) {
+                return AssistantReply(AiDesigner.compareStyles(pair[0], pair[1]), project)
+            }
+        }
+
+        // Pet-friendly & wheelchair-accessible adaptations on the current plan
+        if (Regex("\\b(pet[- ]friendly|pet friendly|friendly for pets|dog friendly|cat friendly|wheelchair|accessible|accessibility|barrier[- ]free|barrier free|elderly|senior[- ]friendly|senior friendly|handicap|old age friendly)\\b").containsMatchIn(t) &&
+            Regex("\\b(make|add|adapt|convert|turn|set|modify|need|want)\\b").containsMatchIn(t) &&
+            !Regex("\\b(design|create|generate|build|plan)\\b.*(?:[1-4]\\s*-?\\s*bhk|home|house|apartment|flat|villa|duplex|room)").containsMatchIn(t)
+        ) {
+            if (project.rooms.isEmpty()) {
+                return AssistantReply("Add rooms and furniture first, then I can adapt the plan for ${if (Regex("\\b(pet|dog|cat)\\b").containsMatchIn(t)) "pets" else "wheelchair access"}.", project)
+            }
+            val need = if (Regex("\\b(pet|dog|cat)\\b").containsMatchIn(t)) "pet" else "accessible"
+            val after = AiDesigner.applyNeeds(project, setOf(need))
+            val changed = after.rooms.size != project.rooms.size || after.items.size != project.items.size || after.openings != project.openings
+            if (!changed) {
+                return AssistantReply(
+                    if (need == "pet") "🐾 Your plan is already pet-friendly — a pet bed is already in place."
+                    else "♿ Your plan is already wheelchair-friendly: doors are at least 95 cm wide, loose rugs are removed and grab bars are in the bathrooms.",
+                    project
+                )
+            }
+            val msg = if (need == "pet") "🐾 Pet-friendly touches added: ${AiDesigner.describeNeeds(project, after)} — a cosy pet bed in your living space."
+            else "♿ Wheelchair-friendly adaptation: widened doors to ≥95 cm, removed loose rugs and added grab bars in bathrooms. ${AiDesigner.describeNeeds(project, after).replaceFirstChar { it.uppercase() }}."
+            return AssistantReply(msg + " Tap ↶ Undo to revert.", after)
         }
 
         // Moodboard / concept board guidance
@@ -412,10 +458,17 @@ class Assistant(private val context: Context) {
             val generated = AiDesigner.design(text)
             val brief = AiDesigner.parse(text)
             val replaced = project.rooms.isNotEmpty()
-            val proj = generated.copy(id = project.id, updatedAt = System.currentTimeMillis())
+            val proj = AiDesigner.adoptDesign(project, generated)
             val area = ((generated.rooms.sumOf { (it.w * it.h).toDouble() } / 10000.0) * 10.0).toInt() / 10.0
+            val extra = buildString {
+                val extras = mutableListOf<String>()
+                if (brief.needs.isNotEmpty()) extras.add(brief.needs.joinToString(", "))
+                if (brief.familySize != null) extras.add("family of ${brief.familySize}")
+                if (extras.isNotEmpty()) append(" Requests built in: ${extras.joinToString(" · ")}.")
+                if (brief.budget != null) append(" Budget: ${brief.budget}.")
+            }
             return AssistantReply(
-                "✨ Designed ${generated.name} in ${brief.style.name} style: ${generated.rooms.size} room(s), ${generated.items.size} pieces of furniture, ${generated.openings.size} door(s)/window(s) and ${area}m² of living space with a matching palette, floors and a free cost estimate. " +
+                "✨ Designed ${generated.name} in ${brief.style.name} style: ${generated.rooms.size} room(s), ${generated.items.size} pieces of furniture, ${generated.openings.size} door(s)/window(s) and ${area}m² of living space with a matching palette, floors and a free cost estimate.$extra " +
                     (if (replaced) "It replaced the canvas — tap ↶ Undo to bring your previous plan back." else "Tap 📷 Render 3D for a free render or tell me what to change."),
                 proj
             )
@@ -424,9 +477,9 @@ class Assistant(private val context: Context) {
         // Style makeover / restyle (paint + floor + furniture colours, or full refurnish)
         val look = AiDesigner.detectStyle(t)
         val designWord = Regex("\\b(design|furnish|decorate|arrange|auto[- ]?furnish|auto[- ]?design)\\b").containsMatchIn(t)
-        val makeoverVerb = Regex("\\b(makeover|make over|restyle|redecorate|refresh|renew|transform|change (?:the )?style|new style|switch (?:to|style)|apply|use|give it|moderni[sz]e|update|upgrade|style my|style the|make it|make this|make my)\\b").containsMatchIn(t)
+        val makeoverVerb = Regex("\\b(makeover|make over|restyle|redecorate|redesign|refresh|renew|transform|change (?:the )?style|new style|switch (?:to|style)|apply|use|give it|moderni[sz]e|update|upgrade|style my|style the|make it|make this|make my)\\b").containsMatchIn(t)
         val inStylePhrase = Regex("\\bin\\s+[a-z][a-z -]{2,20}\\s+style\\b").containsMatchIn(t)
-        if (look != null && !designWord && (makeoverVerb || inStylePhrase)) {
+        if (look != null && !designWord && !Regex("\\b(add|create|new|build|remove|delete)\\b").containsMatchIn(t) && (makeoverVerb || inStylePhrase)) {
             if (project.rooms.isEmpty()) {
                 return AssistantReply("Add a room or design a home first, then ask me to restyle it in ${look.name} style.", project)
             }
@@ -473,7 +526,25 @@ class Assistant(private val context: Context) {
                 proj = proj.copy(items = proj.items - inside, updatedAt = System.currentTimeMillis())
             } else {
                 val x = if (proj.rooms.isEmpty()) 0f else proj.rooms.maxOf { it.x + it.w } + 60f
-                val baseRoom = Room(name = roomName, x = x, y = 0f, w = 460f, h = 420f)
+                val (rw, rh) = when (style) {
+                    "pooja" -> 240f to 220f
+                    "parking" -> 360f to 560f
+                    "bathroom" -> 260f to 240f
+                    "kitchen" -> 380f to 320f
+                    "office" -> 360f to 320f
+                    "kids" -> 360f to 340f
+                    "terrace" -> 480f to 360f
+                    "corridor" -> 560f to 180f
+                    "dressing" -> 300f to 280f
+                    else -> 460f to 420f
+                }
+                val (ft, fc) = when (style) {
+                    "pooja" -> "Marble" to Finishes.defaultColor("Marble")
+                    "parking" -> "Concrete" to 0xFFB0BEC5.toInt()
+                    "kitchen", "bathroom" -> "Tile" to 0xFFD7CCC8.toInt()
+                    else -> "Wood" to 0xFFD7B899.toInt()
+                }
+                val baseRoom = Room(name = roomName, x = x, y = 0f, w = rw, h = rh, floorType = ft, floorColor = fc)
                 room = if (paletteLook != null) AiDesigner.paintRoom(baseRoom, paletteLook) else baseRoom
                 proj = proj.copy(rooms = proj.rooms + room, updatedAt = System.currentTimeMillis())
             }
@@ -504,7 +575,11 @@ class Assistant(private val context: Context) {
                 return AssistantReply("Removed the ${item.name.lowercase()} from your plan.", proj)
             }
             val room = pickRoom(project, rest)
-            if (room != null && (rest.contains("room") || detectStyle(rest) != null)) {
+            val roomNamed = room != null && (
+                rest.contains("room") ||
+                    (detectStyle(rest) != null && room.name.lowercase(Locale.ROOT).split(" ").any { it.length > 2 && rest.contains(it) })
+                )
+            if (room != null && roomNamed) {
                 val proj = project.copy(
                     rooms = project.rooms.filterNot { it.id == room.id },
                     items = project.items.filterNot { it.floor == room.floor && it.x >= room.x && it.x <= room.x + room.w && it.y >= room.y && it.y <= room.y + room.h },
@@ -514,6 +589,32 @@ class Assistant(private val context: Context) {
                 return AssistantReply("Removed the ${room.name} and its furniture.", proj)
             }
             return AssistantReply("I couldn't find that item in your project. Ask \"what's in my project?\" to see everything.", project)
+        }
+
+        // Add a lifestyle room (pooja, study, balcony, parking) fully furnished
+        if (Regex("\\b(add|create|new|build)\\b").containsMatchIn(t)) {
+            val need = when {
+                Regex("\\b(pooja|puja|prayer|meditation)\\s+room\\b").containsMatchIn(t) ||
+                    Regex("\\b(add|create|new|build)\\s+(?:(?:a|an|the|new)\\s+)*(pooja|puja|prayer)(?!\\s+(?:mandir|idol|statue|stand|diya|lamp|table|shelf|corner|space))\\b").containsMatchIn(t) -> "pooja"
+                Regex("\\b(study room|reading room|library room)\\b").containsMatchIn(t) ||
+                    Regex("\\b(add|create|new|build)\\s+(?:(?:a|an|the|new)\\s+)*study\\b(?!\\s*(?:desk|table|chair|lamp|nook|corner))").containsMatchIn(t) -> "study"
+                Regex("\\b(add|create|new|build)\\s+(?:(?:a|an|the|new)\\s+)*(balcony|sit[- ]out)\\b").containsMatchIn(t) -> "balcony"
+                Regex("\\b(add|create|new|build)\\s+(?:(?:a|an|the|new)\\s+)*(parking|garage|car porch|car park)\\b").containsMatchIn(t) ||
+                    Regex("\\b(add|create|new|build)\\s+.*\\b(parking|garage)\\s+(?:space|area|bay)\\b").containsMatchIn(t) -> "parking"
+                else -> null
+            }
+            if (need != null) {
+                val before = project
+                val after = AiDesigner.applyNeeds(project, setOf(need))
+                if (after.rooms.size == before.rooms.size && after.items.size == before.items.size) {
+                    val label = when (need) { "pooja" -> "pooja room"; "study" -> "study room"; "parking" -> "parking"; else -> "balcony" }
+                    return AssistantReply("You already have a $label in your plan. Tell me to \"design my ${label}\" to refurnish it or pick a room in AI Studio.", project)
+                }
+                return AssistantReply(
+                    "✨ Added and furnished a new ${when (need) { "pooja" -> "Pooja Room with mandir, diyas and meditation mats"; "study" -> "Study Room with desk, chair, bookshelf and reading lamp"; "parking" -> "Parking bay with car, EV charger and planter"; else -> "Balcony with outdoor seating, planters and loungers" }}. ${AiDesigner.describeNeeds(before, after).replaceFirstChar { it.uppercase() }} — drag anything to fine-tune. Tap ↶ Undo to remove.",
+                    after
+                )
+            }
         }
 
         // Add room
@@ -746,6 +847,8 @@ class Assistant(private val context: Context) {
     }
 
     private fun detectStyle(t: String): String? = when {
+        Regex("\\b(pooja|puja|prayer room|prayer|mandir|pooja room)\\b").containsMatchIn(t) -> "pooja"
+        Regex("\\b(parking|garage|car porch|car park)\\b").containsMatchIn(t) -> "parking"
         t.contains("bedroom") || t.contains("bed room") -> "bedroom"
         t.contains("living") || t.contains("lounge") || t.contains("family room") -> "living"
         t.contains("kitchen") || t.contains("dining") -> "kitchen"
@@ -767,6 +870,8 @@ class Assistant(private val context: Context) {
     }
 
     private fun styleName(style: String): String = when (style) {
+        "pooja" -> "pooja room"
+        "parking" -> "covered parking"
         "bedroom" -> "bedroom"
         "living" -> "living room"
         "kitchen" -> "kitchen"
@@ -781,15 +886,17 @@ class Assistant(private val context: Context) {
     }
 
     private fun roomLabel(style: String, t: String): String = when (style) {
+        "pooja" -> "Pooja Room"
+        "parking" -> "Parking"
         "bedroom" -> "Bedroom"
         "living" -> "Living Room"
         "kitchen" -> "Kitchen"
         "bathroom" -> "Bathroom"
-        "office" -> "Office"
+        "office" -> if (Regex("\\b(study|reading|library)\\b").containsMatchIn(t)) "Study Room" else "Home Office"
         "corridor" -> if (t.contains("hall")) "Hallway" else "Corridor"
         "kids" -> "Kids Room"
         "dining" -> "Dining Room"
-        "terrace" -> "Terrace"
+        "terrace" -> if (Regex("\\b(balcony|patio|deck)\\b").containsMatchIn(t)) "Balcony" else "Terrace"
         "dressing" -> "Dressing Room"
         "studio" -> "Studio"
         "room" -> "Room"

@@ -3,7 +3,7 @@
 ## App identity
 - **App name:** Smart AI Floor Planner (22 characters — fits Play/Indus 30-char title limit)
 - **Package:** com.smartaifloorplanner.app
-- **Version:** 1.2.0 (versionCode 3)
+- **Version:** 1.3.0 (versionCode 4)
 - **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
 - **Price:** Free
 - **Contains ads:** No
@@ -19,7 +19,7 @@
 Design AI floor plans, 3D rooms, doors, windows, PDF export — 100% free.
 
 ## Full description
-Smart AI Floor Planner is a free, offline-first home and floor plan design app. Draw rooms, resize walls, place doors and windows, furnish every room from a 111-item catalog, pick from 8 procedural floor finishes, add a gabled roof and view your home in 3D, estimate project cost with a built-in BOQ, and export PDF/PNG/OBJ/CSV plans — with no ads, no subscriptions and no paywalls.
+Smart AI Floor Planner is a free, offline-first home and floor plan design app. Draw rooms, resize walls, place doors and windows, furnish every room from a 118-item catalog, pick from 8 procedural floor finishes, add a gabled roof and view your home in 3D, estimate project cost with a built-in BOQ, and export PDF/PNG/OBJ/CSV plans — with no ads, no subscriptions and no paywalls.
 
 **2D FLOOR PLANS**
 • Draw rooms by dragging on the plan
@@ -42,7 +42,11 @@ Smart AI Floor Planner is a free, offline-first home and floor plan design app. 
 • Every room wall, partition and opening shows dimensions on the plan
 
 **FURNITURE & STRUCTURES**
-• Large catalog of 111 items in 14 categories: seating, tables, storage, beds, kitchen, appliances, bath, kids, office, lighting, decor, outdoor, openings and structure
+• Large catalog of 118 items in 14 categories: seating, tables, storage, beds, kitchen, appliances, bath, kids, office, lighting, decor, outdoor, openings and structure
+• Inline catalog panel with search, Favorites and Recent filters, and real W×D×H + footprint measurements on every card
+• Long-press any catalog card and drag it onto the plan to drop furniture exactly where you want; doors and windows snap to the nearest wall
+• New original items: Pooja Mandir, Diya Stand, Meditation Mat, Pet Bed, Car, Grab Bar and EV Charger
+• Property bar and edit sheet show full width × depth × height, footprint and catalog default size with a one-tap Reset size
 • Structures include stairs, railing, ceiling beam, elevator, fireplace, arch and passageway
 • Extra kids-room, dining, dressing-room and terrace furnishing styles
 • All catalog items can be resized (width, depth, height) and rotated
@@ -55,7 +59,11 @@ Smart AI Floor Planner is a free, offline-first home and floor plan design app. 
 • One-tap AI homes: studio, 1BHK, 2BHK, 3BHK, 4BHK, duplex and terrace villa — or a single room with exact dimensions
 • AI Makeover: restyle walls, floors and furniture colours in any look, per room or whole home
 • Refurnish: replace loose furniture with a fresh layout in the chosen style (stairs, columns, pools and partitions kept)
-• AI Plan Check: live score out of 100, grade, improvement tips and design stats
+• AI Plan Check: live score out of 100, grade, score breakdown bars, improvement tips and design stats
+• Compare Two Looks: put any two styles head-to-head and apply either one in a tap
+• Vastu & feng shui guidance: rule-based compass-zone tips from your room positions
+• Requirement-aware designs: pooja room, study, balcony, parking, extra bedrooms for family size, pet-friendly and wheelchair-accessible plans
+• Style comparison, score breakdown, redesign, vastu/feng shui and accessibility commands in the AI assistant
 • AI Moodboard: export a 1080×1440 concept board (palette, mini plan, notes, key pieces, cost) as PNG, PDF or share — no watermark
 
 **SMART AI ASSISTANT**
@@ -148,6 +156,18 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Complete Data Safety, Content Rating, Ads, Target Audience declarations.
 - [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
 - [ ] After production rollout, increment `versionCode` for every future update.
+
+## Release notes (version 1.3.0)
+Smart AI Floor Planner 1.3.0 — smarter free AI and a faster catalog, still no ads or subscriptions:
+- Inline catalog panel: search, All / ★ Favorites / Recent, saved favorites and category chips
+- Long-press drag-and-drop from the catalog onto the plan (furniture drops where you point; doors & windows snap to walls)
+- Full measurements: catalog cards, property bar and edit sheet show W×D×H and footprint; openings show W×H and sill; Reset size button
+- 7 new original items: Pooja Mandir, Diya Stand, Meditation Mat, Pet Bed, Car, Grab Bar, EV Charger (118 total)
+- AI Studio: score breakdown bars in AI Plan Check, Compare Two Looks card, new one-tap designs with lifestyle requirements
+- AI Assistant: "Design a 3BHK with pooja room, study, balcony & parking for a family of 5", "Vastu check", "Feng shui tips", "Compare Modern and Coastal", "Redesign the master bedroom in coastal style", "Make it pet friendly", "Make it wheelchair accessible", "Add a pooja room / study room / balcony / parking", score breakdown
+- Pet-friendly and wheelchair-accessible adaptations: pet bed, wider doors (≥95 cm), loose rugs removed and bathroom grab bars
+- Pooja room and parking styles with original furnished layouts, floors and openings; lighting mood is preserved whenever an AI design replaces the plan
+- Everything from 1.2.0 included
 
 ## Release notes (version 1.2.0)
 Smart AI Floor Planner 1.2.0 — AI-first redesign, still 100% free with no ads or subscriptions:

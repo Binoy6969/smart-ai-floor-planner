@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +74,9 @@ private val STUDIO_PRESETS = listOf(
     "Mid-Century home office",
     "Playful kids bedroom",
     "Terrace villa",
-    "Two-storey duplex"
+    "Two-storey duplex",
+    "3BHK with pooja room & study",
+    "Pet-friendly 2BHK for a family of 4"
 )
 
 @Composable
@@ -87,9 +90,12 @@ fun AiStudioTab(
     var styleId by remember { mutableStateOf(AiDesigner.bestStyleFor(project).id) }
     var roomId by remember { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
+    var otherId by remember { mutableStateOf(if (AiDesigner.styles.first().id == "japandi") "industrial" else "japandi") }
 
     if (project.rooms.none { it.id == roomId }) roomId = null
     val style = AiDesigner.style(styleId) ?: AiDesigner.styles.first()
+    val otherStyle = AiDesigner.style(otherId)?.takeIf { it.id != style.id }
+        ?: AiDesigner.styles.firstOrNull { it.id != style.id } ?: style
     val target = project.rooms.firstOrNull { it.id == roomId }
 
     fun export(kind: String) {
@@ -179,6 +185,46 @@ fun AiStudioTab(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+                if (project.rooms.isNotEmpty()) {
+                    insight.breakdown.forEach { (label, pct) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF33415C),
+                                modifier = Modifier.width(112.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFFE7ECF7))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth((pct / 100f).coerceIn(0f, 1f))
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Brush.horizontalGradient(listOf(Color(0xFF6C4DFF), Color(0xFF00A6C7))))
+                                )
+                            }
+                            Text(
+                                "$pct%",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.width(40.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
                 insight.tips.forEach { tip ->
                     Text(
                         tip,
@@ -316,6 +362,81 @@ fun AiStudioTab(
             }
         }
 
+        // ------------------------------------------------ Style compare
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color(0xFFDCE4F2))
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                Text("⚖️ Compare Two Looks", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "Put ${style.emoji} ${style.name} head-to-head with another style, then apply either one to ${if (target != null) "the ${target.name}" else "all rooms"} in a tap.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(AiDesigner.styles.filter { it.id != style.id }, key = { it.id }) { st ->
+                        FilterChip(
+                            selected = otherStyle.id == st.id,
+                            onClick = { otherId = st.id },
+                            label = { Text("${st.emoji} ${st.name}") }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(style, otherStyle).forEach { st ->
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFFF4F7FE))
+                                .padding(10.dp)
+                        ) {
+                            Text("${st.emoji} ${st.name}", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xFF1A2438))
+                            Text(st.tagline, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2)
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                st.palette.take(5).forEach { c ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(c))
+                                            .border(1.dp, Color.White, CircleShape)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text("Walls #${String.format(Locale.US, "%06X", st.wall and 0xFFFFFF)} · ${Finishes.label(st.floorType)} floor", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(style, otherStyle).forEach { st ->
+                        OutlinedButton(
+                            onClick = {
+                                val styled = AiDesigner.restyle(project, st.id, replaceFurniture = false, roomId = roomId)
+                                val scopeText = target?.let { "the ${it.name}" } ?: "all ${project.rooms.size} room(s)"
+                                onApply(
+                                    styled.copy(updatedAt = System.currentTimeMillis()),
+                                    "🎨 Restyled $scopeText in ${st.name} — undo ↶ restores the previous look"
+                                )
+                            },
+                            enabled = project.rooms.isNotEmpty(),
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
+                        ) { Text("🎨 ${st.name}", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1) }
+                    }
+                }
+            }
+        }
+
         // ------------------------------------------------ Lighting
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -386,7 +507,7 @@ fun AiStudioTab(
                                     val area = (g.rooms.sumOf { (it.w * it.h).toDouble() } / 10000.0)
                                     val areaText = String.format(Locale.US, "%.1f", area)
                                     onApply(
-                                        g.copy(id = project.id, updatedAt = System.currentTimeMillis()),
+                                        AiDesigner.adoptDesign(project, g),
                                         "✨ ${g.name} — ${g.rooms.size} rooms, $areaText m² · undo ↶ restores the old plan"
                                     )
                                 },
@@ -401,7 +522,7 @@ fun AiStudioTab(
                     }
                 }
                 Text(
-                    "Tip: for custom words, open the 💬 Assistant tab and type e.g. \"design a boho 2BHK with 3 bedrooms\" or \"design a 12x14 luxury bedroom\".",
+                    "Tip: in the 💬 Assistant tab try \"design a vastu 3BHK with pooja room, study, balcony & parking for a family of 5\", \"redesign the master bedroom in Japandi style\" or \"compare Modern and Coastal\".",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

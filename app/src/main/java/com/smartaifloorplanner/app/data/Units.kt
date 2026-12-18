@@ -47,6 +47,25 @@ fun formatArea(m2: Float, unit: LengthUnit): String = when (unit) {
     else -> String.format(Locale.US, "%.1f m²", m2)
 }
 
+/** Full width × depth × height for a catalog or placed item in the chosen unit. */
+fun formatDims(w: Float, d: Float, h: Float, unit: LengthUnit): String = when (unit) {
+    LengthUnit.M -> String.format(Locale.US, "%.2f×%.2f×%.2f m", w / 100f, d / 100f, h / 100f)
+    LengthUnit.CM -> String.format(Locale.US, "%.0f×%.0f×%.0f cm", w, d, h)
+    LengthUnit.FT -> String.format(Locale.US, "%.1f×%.1f×%.1f ft", w / 30.48f, d / 30.48f, h / 30.48f)
+    LengthUnit.IN -> String.format(Locale.US, "%.1f×%.1f×%.1f in", w / 2.54f, d / 2.54f, h / 2.54f)
+}
+
+/** Width × height for doors and windows in the chosen unit. */
+fun formatWH(w: Float, h: Float, unit: LengthUnit): String = when (unit) {
+    LengthUnit.M -> String.format(Locale.US, "%.2f×%.2f m", w / 100f, h / 100f)
+    LengthUnit.CM -> String.format(Locale.US, "%.0f×%.0f cm", w, h)
+    LengthUnit.FT -> String.format(Locale.US, "%.1f×%.1f ft", w / 30.48f, h / 30.48f)
+    LengthUnit.IN -> String.format(Locale.US, "%.1f×%.1f in", w / 2.54f, h / 2.54f)
+}
+
+/** Floor footprint of an item (width × depth). */
+fun formatFootprint(w: Float, d: Float, unit: LengthUnit): String = formatArea(w * d / 10000f, unit)
+
 fun formatAreaAuto(m2: Float): String = String.format(Locale.US, "%.1f m²", m2)
 
 /** Parse a room dimension given in the current unit into centimeters. */

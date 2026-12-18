@@ -34,7 +34,9 @@ data class PlanInsight(
     val grade: String,
     val headline: String,
     val tips: List<String>,
-    val stats: List<Pair<String, String>>
+    val stats: List<Pair<String, String>>,
+    /** Rule-based sub-scores (0–100) shown as bars in AI Studio and on request. */
+    val breakdown: List<Pair<String, Int>> = emptyList()
 )
 
 /**
@@ -223,12 +225,17 @@ object AiDesigner {
         val areaM2: Float?,
         val roof: Boolean,
         val budget: String?,
-        val styleExplicit: Boolean = false
+        val styleExplicit: Boolean = false,
+        /** Extra requirements detected in the brief: pooja, study, balcony, parking, pet, accessible, vastu, fengshui. */
+        val needs: Set<String> = emptySet(),
+        val familySize: Int? = null
     )
 
     fun detectRoomStyle(text: String): String? {
         val lower = text.lowercase(Locale.ROOT)
         return when {
+            Regex("\\b(pooja room|pooja|puja room|puja|prayer room|mandir|pooja mandir|meditation room)\\b").containsMatchIn(lower) -> "pooja"
+            Regex("\\b(parking|garage|car porch|car park)\\b").containsMatchIn(lower) -> "parking"
             Regex("\\b(kids|kid|nursery|child|children|baby|toddler)\\b").containsMatchIn(lower) -> "kids"
             Regex("\\b(dining room|dining hall|dining area|dining)\\b").containsMatchIn(lower) && !lower.contains("kitchen") -> "dining"
             Regex("\\b(dressing|walk[- ]in closet|closet|wardrobe room)\\b").containsMatchIn(lower) -> "dressing"
@@ -245,21 +252,25 @@ object AiDesigner {
     }
 
     private fun roomLabelFor(style: String, lower: String): String = when (style) {
+        "pooja" -> "Pooja Room"
+        "parking" -> "Parking"
         "kids" -> "Kids Room"
         "dining" -> "Dining Room"
         "dressing" -> "Dressing Room"
-        "terrace" -> "Terrace"
+        "terrace" -> if (lower.contains("balcony")) "Balcony" else "Terrace"
         "living" -> "Living Room"
         "bedroom" -> "Master Bedroom"
         "kitchen" -> "Kitchen"
         "bathroom" -> "Bathroom"
-        "office" -> "Home Office"
+        "office" -> if (Regex("\\b(study|reading|library|homework)\\b").containsMatchIn(lower)) "Study Room" else "Home Office"
         "corridor" -> if (lower.contains("hall")) "Hallway" else "Corridor"
         "studio" -> "Studio"
         else -> "Room"
     }
 
     private fun defaultRoomSize(style: String): Pair<Float, Float> = when (style) {
+        "pooja" -> 240f to 220f
+        "parking" -> 360f to 560f
         "bedroom" -> 420f to 400f
         "kitchen" -> 380f to 320f
         "bathroom" -> 260f to 240f
@@ -307,7 +318,10 @@ object AiDesigner {
         if (Regex("\\b[1-4]\\s*-?\\s*bhk\\b").containsMatchIn(lower)) return true
         if (Regex("\\b(studio\\s+(?:apartment|flat|home|unit|suite)|[1-4]\\s*-?\\s*(?:bedroom|bed)s?\\s+(?:apartment|flat|home|house|layout|plan)|(?:apartment|flat|home|house)\\s+with\\s+[1-4]\\s*-?\\s*(?:bedrooms?|beds?))\\b").containsMatchIn(lower)) return true
         if (Regex("\\b(duplex|villa|bungalow|farmhouse|full home|entire home|whole home|complete home|full house|entire house|two[- ]storey|two[- ]story|2[- ]storey|2[- ]story|2[- ]floor)\\b").containsMatchIn(lower)) return true
-        if (Regex("\\b(apartment|flat|house|home)\\b").containsMatchIn(lower) && detectRoomStyle(lower) == null) return true
+        if (Regex("\\b(apartment|flat|house|home)\\b").containsMatchIn(lower) &&
+            (detectRoomStyle(lower) == null ||
+                Regex("\\b(?:with|plus|and|having|including)\\s+(?:a\\s+|an\\s+)?(?:home office|office|pooja room|pooja|puja|prayer|study room|study|balcony|parking|garage|garden|terrace|pet|wheelchair)\\b").containsMatchIn(lower))
+        ) return true
         return false
     }
 
@@ -346,18 +360,33 @@ object AiDesigner {
         if (galleryId == null) {
             val bhk = Regex("\\b([1-4])\\s*-?\\s*bhk\\b").find(lower)?.groupValues?.get(1)?.toIntOrNull()
             val bedrooms = Regex("\\b([1-4])\\s*-?\\s*(?:bedroom|bed|bhk)s?\\b").find(lower)?.groupValues?.get(1)?.toIntOrNull()
+            val rawRoomStyle = detectRoomStyle(lower)
             homeType = when {
                 bhk != null -> "${bhk}bhk"
                 bedrooms != null && Regex("\\b(apartment|flat|home|house|layout|plan)\\b").containsMatchIn(lower) -> "${bedrooms}bhk"
                 Regex("\\bstudio\\s+(apartment|flat|home|unit|suite)\\b").containsMatchIn(lower) -> "studio"
-                Regex("\\b(full home|entire home|whole home|complete home|full house|entire house|full apartment|whole apartment)\\b").containsMatchIn(lower) -> "2bhk"
-                Regex("\\b(apartment|flat)\\b").containsMatchIn(lower) && detectRoomStyle(lower) == null -> "2bhk"
-                Regex("\\b(dream home|my home|a home|new home|house plan|home plan)\\b").containsMatchIn(lower) -> "2bhk"
+                Regex("\\b(full home|entire home|whole home|complete home|full house|entire house|full apartment|whole apartment|family home|family house|home with|house with|apartment with|flat with|home for)\\b").containsMatchIn(lower) -> "2bhk"
+                Regex("\\b(apartment|flat)\\b").containsMatchIn(lower) && rawRoomStyle == null -> "2bhk"
+                Regex("\\b(dream home|my home|a home|new home|our home|house plan|home plan)\\b").containsMatchIn(lower) && rawRoomStyle == null -> "2bhk"
                 else -> null
             }
         }
 
         val roomName = roomLabelFor(roomStyle, lower)
+
+        // Lifestyle requirements (all built locally as extra rooms / furnishings)
+        val needs = mutableSetOf<String>()
+        if (Regex("\\b(pooja|puja|prayer room|mandir|pooja room|puja room|meditation room)\\b").containsMatchIn(lower)) needs.add("pooja")
+        if (Regex("\\b(study room|study|library|reading room|work from home|wfh|home office)\\b").containsMatchIn(lower) ||
+            Regex("\\b(?:with|plus|and|having|including)\\s+(?:a\\s+|an\\s+)?office\\b").containsMatchIn(lower)) needs.add("study")
+        if (Regex("\\b(balcony|sit[- ]out|garden|patio|deck)\\b").containsMatchIn(lower)) needs.add("balcony")
+        if (Regex("\\b(parking|garage|car porch|car park|ev charger|ev charging)\\b").containsMatchIn(lower)) needs.add("parking")
+        if (Regex("\\b(pet|pets|pet[- ]friendly|dog|cat|puppy|kitten)\\b").containsMatchIn(lower)) needs.add("pet")
+        if (Regex("\\b(wheelchair|accessible|accessibility|elderly|senior[- ]friendly|barrier[- ]free|handicap|old age)\\b").containsMatchIn(lower)) needs.add("accessible")
+        if (Regex("\\b(vastu|vaastu)\\b").containsMatchIn(lower)) needs.add("vastu")
+        if (Regex("\\b(feng ?shui|fengshui)\\b").containsMatchIn(lower)) needs.add("fengshui")
+        val familySize = Regex("\\b(?:family of|for a family of|family size(?: of)?|home for|family of size)\\s*(\\d{1,2})\\b").find(lower)?.groupValues?.get(1)?.toIntOrNull()
+            ?: Regex("\\b(\\d{1,2})\\s*(?:people|persons|members|family members|of us)\\b").find(lower)?.groupValues?.get(1)?.toIntOrNull()
 
         var dims: Pair<Float, Float>? = null
         if (homeType == null && galleryId == null) {
@@ -384,7 +413,9 @@ object AiDesigner {
             areaM2 = areaM2,
             roof = roof,
             budget = budget,
-            styleExplicit = styleExplicit
+            styleExplicit = styleExplicit,
+            needs = needs,
+            familySize = familySize
         )
     }
 
@@ -399,6 +430,7 @@ object AiDesigner {
             if (design != null) {
                 var p = Gallery.build(design)
                 if (brief.styleExplicit) p = restyle(p, brief.style.id, replaceFurniture = false)
+                if (brief.needs.isNotEmpty() || brief.familySize != null) p = applyNeeds(p, brief.needs, brief.familySize, brief.style)
                 p = p.copy(
                     id = UUID.randomUUID().toString(),
                     name = if (brief.styleExplicit) "AI ${brief.style.name} ${design.name}" else "AI ${design.name}",
@@ -413,6 +445,7 @@ object AiDesigner {
 
         if (brief.homeType != null) {
             var p = layoutHome(brief.homeType, brief.style)
+            if (brief.needs.isNotEmpty() || brief.familySize != null) p = applyNeeds(p, brief.needs, brief.familySize, brief.style)
             brief.areaM2?.let { target -> p = scaleToArea(p, target) }
             val budgetTag = brief.budget?.let { " · $it budget" } ?: ""
             return p.copy(
@@ -464,6 +497,8 @@ object AiDesigner {
 
     private fun floorForRoom(style: StylePreset, roomName: String): Pair<String, Int> {
         val roomStyle = Furnish.styleForName(roomName)
+        if (roomStyle == "parking") return "Concrete" to 0xFFB0BEC5.toInt()
+        if (roomStyle == "pooja") return "Marble" to Finishes.defaultColor("Marble")
         val wet = roomStyle == "kitchen" || roomStyle == "bathroom"
         val type = if (wet && (style.floorType == "Wood" || style.floorType == "Carpet" || style.floorType == "Herringbone")) "Tile" else style.floorType
         return type to style.floorColor
@@ -551,6 +586,232 @@ object AiDesigner {
         val parts = project.partitions.map { it.copy(x1 = it.x1 * f, y1 = it.y1 * f, x2 = it.x2 * f, y2 = it.y2 * f) }
         val labels = project.labels.map { it.copy(x = it.x * f, y = it.y * f) }
         return project.copy(rooms = rooms, items = items, openings = openings, partitions = parts, labels = labels)
+    }
+
+    // ------------------------------------------------------------------ lifestyle requirements
+
+    private fun safeClamp(v: Float, lo: Float, hi: Float): Float =
+        if (hi < lo) (lo + hi) / 2f else v.coerceIn(lo, hi)
+
+    /**
+     * Adds the rooms and fittings requested in a prompt or assistant command:
+     * pooja, study, balcony, parking, extra bedrooms for a family size, pet-friendly and
+     * wheelchair-accessible adaptations. Deterministic; returns the same project if nothing applies.
+     */
+    fun applyNeeds(
+        project: Project,
+        needs: Set<String>,
+        familySize: Int? = null,
+        style: StylePreset? = null
+    ): Project {
+        if (needs.isEmpty() && familySize == null) return project
+        val st = style ?: bestStyleFor(project)
+        val rooms = project.rooms.toMutableList()
+        val items = project.items.toMutableList()
+        val openings = project.openings.toMutableList()
+
+        fun hasStyle(s: String) = rooms.any { Furnish.styleForName(it.name) == s }
+        fun nextX(): Float = (rooms.filter { it.floor == 0 }.maxOfOrNull { it.x + it.w } ?: 0f).let {
+            if (rooms.none { it.floor == 0 }) 0f else it + 60f
+        }
+
+        fun addRoom(name: String, w: Float, h: Float, designStyle: String) {
+            val base = Room(name = name, x = nextX(), y = 0f, w = w, h = h, floor = 0)
+            var r = paintRoom(base, st)
+            r = when (designStyle) {
+                "parking" -> r.copy(floorType = "Concrete", floorColor = 0xFFB0BEC5.toInt())
+                "pooja" -> r.copy(floorType = "Marble", floorColor = Finishes.defaultColor("Marble"))
+                else -> r
+            }
+            rooms.add(r)
+            items.addAll(tintItems(Furnish.designRoom(r, designStyle).map { it.copy(floor = r.floor) }, st))
+            openings.addAll(Furnish.defaultOpenings(r, designStyle))
+        }
+
+        fun placeInRoom(room: Room, catalogId: String, x: Float, y: Float): PlacedItem? {
+            val c = Catalog.find(catalogId) ?: return null
+            val px = safeClamp(x, room.x + c.w / 2f + 4f, room.x + room.w - c.w / 2f - 4f)
+            val py = safeClamp(y, room.y + c.d / 2f + 4f, room.y + room.h - c.d / 2f - 4f)
+            return Furnish.makeItem(catalogId, px, py)?.copy(floor = room.floor)
+        }
+
+        if ("pooja" in needs && !hasStyle("pooja")) addRoom("Pooja Room", 240f, 220f, "pooja")
+        if ("study" in needs && !hasStyle("office")) addRoom("Study Room", 360f, 320f, "office")
+        if ("balcony" in needs && !hasStyle("terrace")) addRoom("Balcony", 360f, 240f, "terrace")
+        if ("parking" in needs && !hasStyle("parking")) addRoom("Parking", 360f, 560f, "parking")
+
+        if (familySize != null && familySize > 0) {
+            val existing = rooms.count { Furnish.styleForName(it.name) == "bedroom" }
+            val target = ((familySize + 1) / 2).coerceIn(1, 5)
+            for (n in existing + 1..target) {
+                var idx = n
+                while (rooms.any { it.name.equals("Bedroom $idx", ignoreCase = true) }) idx++
+                addRoom("Bedroom $idx", 360f, 400f, "bedroom")
+            }
+        }
+
+        if ("pet" in needs) {
+            if (rooms.none { it.floor == 0 }) {
+                val base = paintRoom(Room(name = "Living Room", x = 0f, y = 0f, w = 460f, h = 420f), st)
+                rooms.add(base)
+                items.addAll(tintItems(Furnish.designRoom(base, "living").map { it.copy(floor = 0) }, st))
+                openings.addAll(Furnish.defaultOpenings(base, "living"))
+            }
+            val living = rooms.firstOrNull { it.floor == 0 && Furnish.styleForName(it.name) == "living" }
+                ?: rooms.firstOrNull { it.floor == 0 } ?: rooms.first()
+            val hasPetBed = items.any { it.catalogId == "pet_bed" && it.floor == living.floor && living.contains(it.x, it.y) }
+            if (!hasPetBed) placeInRoom(living, "pet_bed", living.x + 62f, living.y + living.h - 55f)?.let { items.add(it) }
+        }
+
+        if ("accessible" in needs) {
+            // Wider doors (≥ 95 cm clear), no loose rugs, and grab bars in every bathroom.
+            val roomById = rooms.associateBy { it.id }
+            for (i in openings.indices) {
+                val o = openings[i]
+                if (o.kind != "window") {
+                    val len = roomById[o.roomId]?.wallLength(o.wall) ?: continue
+                    val w = max(o.width, 95f).coerceAtMost(max(40f, len - 10f))
+                    openings[i] = o.copy(width = w, pos = safeClamp(o.pos, w / 2f + 5f, max(w / 2f + 5f, len - w / 2f - 5f)))
+                }
+            }
+            items.removeAll { it.catalogId == "rug" }
+            rooms.filter { it.name.contains("bath", true) || it.name.contains("toilet", true) }.forEach { bath ->
+                val hasBar = items.any { it.catalogId == "grab_bar" && it.floor == bath.floor && bath.contains(it.x, it.y) }
+                if (!hasBar) placeInRoom(bath, "grab_bar", bath.x + bath.w - 26f, bath.y + 96f)?.let { items.add(it) }
+            }
+        }
+
+        return project.copy(rooms = rooms, items = items, openings = openings, updatedAt = System.currentTimeMillis())
+    }
+
+    /** What the requirement set added, relative to before, for friendly assistant replies. */
+    fun describeNeeds(before: Project, after: Project): String {
+        val newRooms = after.rooms.filter { r -> before.rooms.none { it.id == r.id } }.map { it.name }
+        val newItems = after.items.size - before.items.size
+        val parts = mutableListOf<String>()
+        if (newRooms.isNotEmpty()) parts.add("added ${newRooms.joinToString(", ")}")
+        if (newItems > 0) parts.add("placed $newItems new piece(s) of furniture")
+        if (before.openings.size != after.openings.size) parts.add("updated ${after.openings.size - before.openings.size} opening(s)")
+        return if (parts.isEmpty()) "no structural change was needed" else parts.joinToString(" and ")
+    }
+
+    /** Carries an AI-generated design into the user's project without losing their lighting mood. */
+    fun adoptDesign(base: Project, design: Project): Project =
+        design.copy(id = base.id, lighting = base.lighting, updatedAt = System.currentTimeMillis())
+
+    // ------------------------------------------------------------------ style comparison & details
+
+    /** All styles mentioned in a phrase (for "compare X and Y" commands). */
+    fun detectStyles(text: String): List<StylePreset> {
+        val lower = text.lowercase(Locale.ROOT)
+        return styles.filter { st ->
+            lower.contains(st.name.lowercase(Locale.ROOT)) || lower.contains(st.id) ||
+                (styleKeywords.firstOrNull { it.first == st.id }?.second?.any { lower.contains(it) } == true)
+        }
+    }
+
+    fun compareStyles(a: StylePreset, b: StylePreset): String {
+        fun hex(c: Int) = String.format(Locale.US, "#%06X", c and 0xFFFFFF)
+        fun line(st: StylePreset) = buildString {
+            append("${st.emoji} ${st.name} — ${st.tagline}\n")
+            append("   Walls ${hex(st.wall)} · ${Finishes.label(st.floorType)} floor ${hex(st.floorColor)}\n")
+            append("   Palette: ${st.palette.take(5).joinToString(" ") { hex(it) }}\n")
+            append("   ${st.note}")
+        }
+        return "🎨 Style compare: ${a.name} vs ${b.name}\n\n" +
+            line(a) + "\n\n" + line(b) + "\n\n" +
+            "✨ Same room, different mood: ${a.name} leans ${a.tagline.lowercase(Locale.ROOT)} while ${b.name} is ${b.tagline.lowercase(Locale.ROOT)}\n" +
+            "Try it free: \"Makeover in ${a.name} style\" or \"Refurnish in ${b.name} style\" — undo ↶ switches back instantly."
+    }
+
+    fun analysisDetail(project: Project): String {
+        val a = analyze(project)
+        return buildString {
+            append("🔍 AI plan check: ${a.score}/100 — ${a.grade}\n")
+            append(a.headline).append("\n\n")
+            if (a.breakdown.isNotEmpty()) {
+                append("Score breakdown:\n")
+                a.breakdown.forEach { (label, pct) ->
+                    val filled = (pct.coerceIn(0, 100) / 10)
+                    append("• $label  ${"█".repeat(filled)}${"░".repeat(10 - filled)}  $pct%\n")
+                }
+                append("\n")
+            }
+            append("Top improvements:\n")
+            a.tips.take(5).forEach { append("• ").append(it).append("\n") }
+            append("\nFull report & one-tap makeovers: ✨ AI → 🎨 Studio tab.")
+        }.trim()
+    }
+
+    // ------------------------------------------------------------------ vastu / feng shui guidance
+
+    /**
+     * Traditional compass-zone guidance derived from where each room sits on the plan.
+     * Transparent rule-based tips for planning — not a substitute for professional advice.
+     */
+    fun vastuReport(project: Project, fengShui: Boolean = false): String {
+        val rooms = project.rooms.filter { it.floor == 0 }.ifEmpty { project.rooms }
+        if (rooms.isEmpty()) {
+            return "🕉️ Add a room or design a home first and I'll review the room positions for ${if (fengShui) "feng shui" else "vastu"} guidance."
+        }
+        val minX = rooms.minOf { it.x }; val maxX = rooms.maxOf { it.x + it.w }
+        val minY = rooms.minOf { it.y }; val maxY = rooms.maxOf { it.y + it.h }
+        val cx = (minX + maxX) / 2f; val cy = (minY + maxY) / 2f
+        val halfW = max(1f, (maxX - minX) / 2f); val halfH = max(1f, (maxY - minY) / 2f)
+        fun zone(r: Room): String {
+            val nx = (r.cx - cx) / halfW
+            val ny = (r.cy - cy) / halfH // negative = top of the plan = North
+            if (abs(nx) < 0.3f && abs(ny) < 0.3f) return "Centre"
+            val ns = when { ny < -0.33f -> "North"; ny > 0.33f -> "South"; else -> "" }
+            val ew = when { nx < -0.33f -> "West"; nx > 0.33f -> "East"; else -> "" }
+            return listOfNotNull(ns.takeIf { it.isNotEmpty() }, ew.takeIf { it.isNotEmpty() }).joinToString("-").ifEmpty { "Centre" }
+        }
+        val good = mutableListOf<String>()
+        val improve = mutableListOf<String>()
+        val ok = mutableListOf<String>()
+        for (r in rooms) {
+            val z = zone(r)
+            val st = Furnish.styleForName(r.name)
+            when (st) {
+                "kitchen" -> if (z == "South-East") good.add("Kitchen in the South-East (Agni) — the traditional fire zone. ✓") else improve.add("Kitchen sits in the $z; South-East is traditionally preferred for the fire zone.")
+                "pooja" -> if (z == "North-East") good.add("Pooja Room in the North-East (Ishanya) — ideal for prayer. ✓") else improve.add("Pooja Room is in the $z; North-East is the traditional prayer corner.")
+                "bathroom" -> if (z == "North-East") improve.add("${r.name} is in the North-East — traditionally kept free of water/waste; North-West or West is preferred.") else ok.add("${r.name} in the $z avoids the North-East. ✓")
+                "bedroom" -> if (r.name.contains("master", true)) {
+                    if (z == "South-West" || z == "South") good.add("Master bedroom in the $z — the traditional resting zone. ✓") else improve.add("Master bedroom is in the $z; South-West is traditionally favoured for the head of the family.")
+                } else ok.add("${r.name} in the $z.")
+                "living" -> if (z == "Centre") improve.add("Living Room covers the centre (Brahmasthan); keep the centre open, light and uncluttered.") else ok.add("Living Room in the $z brings activity there — keep it bright and clutter-free.")
+                "office" -> ok.add("${r.name} in the $z — face North, East or North-East when studying/working.")
+                "parking" -> ok.add("Parking in the $z — North-West or South-East are common choices.")
+                "terrace" -> ok.add("${r.name} in the $z — open space here adds light and air.")
+                "corridor" -> ok.add("${r.name} in the $z — keep it well lit.")
+                else -> {}
+            }
+        }
+        // Centre check: any room whose footprint contains the plan centre.
+        val centreRoom = rooms.firstOrNull { it.contains(cx, cy) }
+        if (centreRoom != null && Furnish.styleForName(centreRoom.name) !in setOf("living", "corridor") && zone(centreRoom) == "Centre") {
+            improve.add("${centreRoom.name} occupies the centre of the plan; an open, light centre is traditionally preferred.")
+        }
+        val title = if (fengShui) "☯️ Feng shui review (traditional compass-school guidance)" else "🕉️ Vastu review (traditional guidance)"
+        val sb = StringBuilder()
+        sb.append(title).append("\n")
+        sb.append("Compass assumed: top of the plan = North, right = East. ${rooms.size} room(s) checked.\n\n")
+        if (good.isNotEmpty()) { sb.append("What's aligned:\n"); good.forEach { sb.append("• ").append(it).append("\n") }; sb.append("\n") }
+        if (ok.isNotEmpty()) { sb.append("Layout notes:\n"); ok.take(5).forEach { sb.append("• ").append(it).append("\n") }; sb.append("\n") }
+        if (improve.isNotEmpty()) { sb.append("Could improve:\n"); improve.forEach { sb.append("• ").append(it).append("\n") }; sb.append("\n") }
+        if (fengShui) {
+            sb.append("Feng shui touches:\n")
+            sb.append("• Place the bed and desk with a solid wall behind you, facing the door diagonally.\n")
+            sb.append("• Add a plant or round-leaved greenery in the East/South-East and keep the entrance bright.\n")
+            sb.append("• Remove clutter from the centre and keep mirrors from facing the bed or main door.\n\n")
+        } else {
+            sb.append("Vastu touches:\n")
+            sb.append("• Keep the North-East light, clean and free of heavy storage or toilets.\n")
+            sb.append("• Put heavy furniture and wardrobes in the South-West; let the North stay open.\n")
+            sb.append("• Light a lamp or diya in the North-East each morning; keep the main entrance well lit.\n\n")
+        }
+        sb.append("Rule-based guidance from your room positions — a starting point for planning, not professional advice.")
+        return sb.toString().trim()
     }
 
     // ------------------------------------------------------------------ home layouts
@@ -646,7 +907,11 @@ object AiDesigner {
                     "📐 Draw a room with the ✏️ Room tool on the 2D plan, then ask AI to furnish it.",
                     "💰 A cost estimate appears automatically once rooms and furniture exist."
                 ),
-                stats = listOf("Rooms" to "0", "Furniture" to "${project.items.size}", "Area" to "0.0 m²")
+                stats = listOf("Rooms" to "0", "Furniture" to "${project.items.size}", "Area" to "0.0 m²"),
+                breakdown = listOf(
+                    "Furnishing" to 0, "Daylight" to 0, "Lighting" to 0,
+                    "Flow & labels" to 0, "Palette" to 0, "Greenery & extras" to 0
+                )
             )
         }
 
@@ -773,7 +1038,32 @@ object AiDesigner {
             "Indicative cost" to Estimate.money(Estimate.total(project))
         )
 
-        return PlanInsight(finalScore, grade, headline, tips.take(8), stats)
+        val furnishingPct = (((rooms.size - unfurnishedRooms.size) * 100 / rooms.size) - (if (denseRooms.isNotEmpty()) 20 else 0)).coerceIn(0, 100)
+        val daylightPct = (windows * 100 / rooms.size).coerceIn(0, 100)
+        val lightingPct = (lights * 100 / rooms.size).coerceIn(0, 100)
+        val flowPct = ((when {
+            doors >= max(1, rooms.size - 1) -> 60
+            doors > 0 -> 35
+            else -> 0
+        }) + (if (hasHall || rooms.size <= 2) 25 else 0) + (if (project.labels.isNotEmpty() || rooms.size <= 1) 15 else 0)).coerceIn(0, 100)
+        val palettePct = when {
+            !hasPalette -> 50
+            project.template != null -> 100
+            else -> 90
+        }
+        val extrasPct = ((if (plants > 0) 40 else 0) +
+            (if (project.roofEnabled || project.usedFloorCount() > 1 || project.partitions.isNotEmpty()) 30 else 0) +
+            (if (project.areaM2() >= 35f) 30 else 15)).coerceIn(0, 100)
+        val breakdown = listOf(
+            "Furnishing" to furnishingPct,
+            "Daylight" to daylightPct,
+            "Lighting" to lightingPct,
+            "Flow & labels" to flowPct,
+            "Palette" to palettePct,
+            "Greenery & extras" to extrasPct
+        )
+
+        return PlanInsight(finalScore, grade, headline, tips.take(8), stats, breakdown)
     }
 
     fun analysisText(project: Project): String {

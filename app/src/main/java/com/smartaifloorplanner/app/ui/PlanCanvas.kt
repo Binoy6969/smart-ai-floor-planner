@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -79,6 +81,20 @@ import kotlin.math.sin
 import java.io.File
 
 enum class EditorMode { Select, Room, Wall, Label, Measure }
+
+/** Live 2D plan viewport: world (cm) -> screen pixels via `originInWindow + offset + world * scale`. */
+data class PlanViewport(
+    val scale: Float,
+    val offset: Offset,
+    val size: IntSize,
+    val originInWindow: Offset
+) {
+    fun toWindow(worldX: Float, worldY: Float): Offset =
+        Offset(originInWindow.x + offset.x + worldX * scale, originInWindow.y + offset.y + worldY * scale)
+
+    fun toWorld(window: Offset): Offset =
+        Offset((window.x - originInWindow.x - offset.x) / scale, (window.y - originInWindow.y - offset.y) / scale)
+}
 
 private data class OpeningDrag(val opening: Opening, val room: Room, val wall: Int)
 private data class OpeningPlacement(val room: Room, val wall: Int, val pos: Float)
@@ -134,9 +150,10 @@ fun PlanCanvas(
     onMovePartition: (String, Float, Float, Float, Float) -> Unit,
     onAddLabel: (PlanLabel) -> Unit,
     onMoveLabel: (String, Float, Float) -> Unit,
+    modifier: Modifier = Modifier,
     fitKey: Any? = null,
     onInteract: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onViewport: (PlanViewport) -> Unit = {}
 ) {
     val density = LocalDensity.current
     val appContext = LocalContext.current.applicationContext
@@ -229,11 +246,20 @@ fun PlanCanvas(
         placementPreview = null
     }
 
+    var originInWindow by remember { mutableStateOf(Offset.Zero) }
+    val curOnViewport by rememberUpdatedState(onViewport)
+    LaunchedEffect(scale, offset, canvasSize, originInWindow) {
+        if (canvasSize.width > 0 && canvasSize.height > 0) {
+            curOnViewport(PlanViewport(scale, offset, canvasSize, originInWindow))
+        }
+    }
+
     Canvas(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFFF2F5FA))
             .onSizeChanged { canvasSize = it }
+            .onGloballyPositioned { originInWindow = it.positionInWindow() }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

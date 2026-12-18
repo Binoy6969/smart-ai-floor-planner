@@ -101,6 +101,13 @@ object Furnish {
                 add("window_wide", 0, room.w * 0.5f)
                 add("door_glass_slide", 2, room.w * 0.5f)
             }
+            "pooja" -> {
+                add("window_small", 0, room.w * 0.5f)
+                add("door", 2, room.w * 0.5f)
+            }
+            "parking" -> {
+                add("door_garage", 2, room.w * 0.5f)
+            }
             else -> {
                 add("window_wide", 0, room.w * 0.62f)
                 add("door", 2, room.w * 0.78f)
@@ -234,6 +241,23 @@ object Furnish {
                 add("rug", w * 0.5f, h * 0.56f, colorIndex = 0)
                 add("plant", w - 42f, h - 42f)
             }
+            "pooja" -> {
+                add("pooja_mandir", w / 2f, 25f + 40f, colorIndex = 0)
+                add("diya_stand", w / 2f - 70f, 25f + 26f, colorIndex = 0)
+                add("diya_stand", w / 2f + 70f, 25f + 26f, colorIndex = 1)
+                add("rug", w / 2f, h * 0.68f, colorIndex = 0)
+                add("meditation_mat", w / 2f, h * 0.68f, colorIndex = 0)
+                add("cushion", w / 2f - 40f, h * 0.68f, colorIndex = 0)
+                add("cushion", w / 2f + 40f, h * 0.68f, colorIndex = 1)
+                add("wall_sconce", w * 0.25f, 8f, colorIndex = 0)
+                add("wall_sconce", w * 0.75f, 8f, colorIndex = 0)
+                add("plant", w - 40f, h - 42f)
+            }
+            "parking" -> {
+                add("car", w / 2f, h * 0.5f, colorIndex = 0)
+                add("ev_charger", 22f, 28f, colorIndex = 0)
+                add("planter_box", w - 70f, 26f, colorIndex = 0)
+            }
             "terrace" -> {
                 add("patio_table", w * 0.42f, h * 0.50f, colorIndex = 0)
                 add("dining_chair", w * 0.42f, h * 0.50f - 75f, colorIndex = 1)
@@ -267,6 +291,8 @@ object Furnish {
     fun styleForName(name: String): String {
         val n = name.lowercase()
         return when {
+            n.contains("pooja") || n.contains("puja") || n.contains("prayer") || n.contains("mandir") || n.contains("temple") || n.contains("meditation") -> "pooja"
+            n.contains("parking") || n.contains("garage") || n.contains("car porch") -> "parking"
             n.contains("kids") || n.contains("nursery") || n.contains("baby") || n.contains("child") -> "kids"
             n.contains("dining") -> "dining"
             n.contains("terrace") || n.contains("balcony") || n.contains("patio") || n.contains("deck") || n.contains("garden") || n.contains("pool") -> "terrace"

@@ -4,7 +4,7 @@
 No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and every export are 100% free.
 
 - **Package:** `com.smartaifloorplanner.app`
-- **Version:** 1.2.0 (versionCode 3) · Android 7.0+ (API 24)
+- **Version:** 1.3.0 (versionCode 4) · Android 7.0+ (API 24)
 - **Tech:** Kotlin + Jetpack Compose, single module, no third-party UI or analytics libraries
 - **Download:** [Releases](../../releases) — APK + AAB
 - **Privacy policy:** https://binoy6969.github.io/Binoy6969/
@@ -15,7 +15,9 @@ No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and ever
 - **2D floor plan editor** — draw rooms, drag resize handles, snap to 5 cm, pan/zoom, undo/redo (80 steps)
 - **Doors, windows & passageways** — place on any wall, slide, resize, flip swing, switch hinge side
 - **CAD partition walls** — draw interior walls with 15° angle snap, edit thickness/height/colour
-- **Furniture catalog** — 111 original free items across 14 categories (seating, tables, storage, beds, kitchen, appliances, bath, kids, office, lighting, decor, outdoor, openings, structure) with resize, rotate, recolour and copy
+- **Furniture catalog** — 118 original free items across 14 categories (seating, tables, storage, beds, kitchen, appliances, bath, kids, office, lighting, decor, outdoor, openings, structure) including Pooja Mandir, Diya Stand, Meditation Mat, Pet Bed, Car, Grab Bar and EV Charger
+- **Inline catalog panel** — search, All / ★ Favorites / Recent filters, stored favorites, real W×D×H and footprint measurements on every card, plus long-press drag-and-drop from the catalog straight onto the plan (doors & windows snap to the nearest wall)
+- **Full measurement display** — item property bar, edit sheet and catalog cards show width × depth × height, footprint and catalog defaults in m / cm / ft / in, with one-tap Reset size
 - **Floor finishes & colours** — 8 procedural floor finishes (wood, herringbone, tile, marble, terrazzo, concrete, carpet, checkerboard) drawn in 2D and PNG exports, with an original HSV colour picker (hue/saturation/brightness + quick shades) for rooms, furniture, openings, partitions and labels
 - **Adjoining-room quick attach** — add a matching room on any side of a selected room with connecting doorways cut into both shared walls
 - **Trace image underlay** — place a photo/scan/sketch floor plan under the canvas on any floor with opacity, size and position sliders, center and fit-to-rooms
@@ -27,10 +29,10 @@ No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and ever
 - **3D view** — orbit, zoom, optional gabled roof over the top floor, auto-rotating 360° tour and free 3D PNG render
 - **3D lighting moods** — Day, Golden, Night, Studio and Cozy presets switch the sky colour, sun angle, ambient light and warm/cool tint live in 3D and renders; saved per project
 - **AI Design Studio (home)** — redesigned AI-first home with a working prompt card, 12 style cards with procedural mini floor-plan previews, quick ideas, live search across styles/templates/gallery, one-tap room templates and gallery designs
-- **AI Studio (in editor)** — 12-look AI Makeover (repaint + recolour) and Refurnish (new furniture layout), live AI Plan Check (score /100, grade, tips and stats), one-tap complete-home designs and four built-in AI design engines (12 styles, studio/1–4 BHK, duplex, villa, single room with exact dimensions)
+- **AI Studio (in editor)** — 12-look AI Makeover (repaint + recolour) and Refurnish (new furniture layout), live AI Plan Check with score breakdown bars (score /100, grade, tips and stats), Compare Two Looks, one-tap complete-home designs and built-in AI design engines (12 styles, studio/1–4 BHK, duplex, villa, single room with exact dimensions, lifestyle requirements and family size)
 - **AI Moodboard** — shareable 1080×1440 concept board generated on-device (palette, floor finish, mini plan, design notes, key pieces, indicative cost); save PNG, share or export PDF, no watermark
 - **Exports (all free)** — PDF of all floors, 2D plan PNGs with floor patterns, 3D render PNG, OBJ 3D model, CSV, project JSON, cost-estimate PNG/PDF, AI moodboard PNG/PDF
-- **AI assistant** — built-in offline command engine with natural-language plan editing (whole-home design, makeover/restyle, plan check, lighting moods, roof on/off, floor finishes and cost estimates); optional user-supplied OpenAI-compatible cloud model (OpenAI, OpenRouter, Groq, Ollama, custom endpoint) with the API key encrypted via Android Keystore
+- **AI assistant** — built-in offline command engine with natural-language plan editing (whole-home design with pooja room / study / balcony / parking / family-size bedrooms, makeover/restyle/redesign, plan check with score breakdown, vastu & feng shui zone guidance, style comparison, pet-friendly and wheelchair-accessible adaptations, lighting moods, roof on/off, floor finishes and cost estimates); optional user-supplied OpenAI-compatible cloud model (OpenAI, OpenRouter, Groq, Ollama, custom endpoint) with the API key encrypted via Android Keystore
 - **In-app Help & Guide** — step-by-step manual for every tool, AI commands and cloud setup
 
 ## Privacy
