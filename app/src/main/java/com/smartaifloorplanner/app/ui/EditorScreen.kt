@@ -90,6 +90,7 @@ import com.smartaifloorplanner.app.data.Partition
 import com.smartaifloorplanner.app.data.GalleryDesign
 import com.smartaifloorplanner.app.data.Gallery
 import com.smartaifloorplanner.app.data.LengthUnit
+import com.smartaifloorplanner.app.data.Lighting
 import com.smartaifloorplanner.app.data.Opening
 import com.smartaifloorplanner.app.data.PlacedItem
 import com.smartaifloorplanner.app.data.Project
@@ -981,18 +982,62 @@ fun EditorScreen(
                     }
                 }
 
-                Surface(
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(12.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    tonalElevation = 3.dp
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        "Drag to orbit  •  Pinch to zoom  •  🔄 Tour auto-rotates  •  All floors 3D${if (project.roofEnabled) " + roof" else ""}  •  Render saves a free PNG",
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        tonalElevation = 3.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "💡 Mood",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp)
+                            )
+                            Lighting.presets.forEach { lp ->
+                                val selected = project.lighting.equals(lp.id, ignoreCase = true)
+                                Text(
+                                    "${lp.emoji} ${lp.label}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .padding(horizontal = 2.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                        .clickable {
+                                            if (!selected) {
+                                                commit(project.copy(lighting = lp.id))
+                                                toast("💡 ${lp.emoji} ${lp.label} lighting")
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        tonalElevation = 3.dp
+                    ) {
+                        Text(
+                            "Drag to orbit  •  Pinch to zoom  •  🔄 Tour auto-rotates  •  All floors 3D${if (project.roofEnabled) " + roof" else ""}  •  💡 ${Lighting.byId(project.lighting).label} mood  •  Render saves a free PNG",
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                 }
             } else {
                 PlanCanvas(
@@ -1501,11 +1546,19 @@ fun EditorScreen(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
             AiSheet(
+                project = project,
                 messages = messages,
                 busy = aiBusy,
                 input = aiInput,
                 onInput = { aiInput = it },
-                onSend = { sendAi(it) }
+                onSend = { sendAi(it) },
+                onApplyProject = { updated, msg ->
+                    commit(updated)
+                    clearSelection()
+                    pendingOpening = null
+                    fitTick++
+                    toast(msg)
+                }
             )
         }
     }
@@ -1728,11 +1781,14 @@ fun EditorScreen(
             wallHeight = project.wallHeight,
             wallThickness = project.wallThickness,
             roofEnabled = project.roofEnabled,
-            onApply = { newName, newUnit, h, t, roof ->
+            lighting = project.lighting,
+            onApply = { newName, newUnit, h, t, roof, mood ->
                 setUnit(newUnit)
-                if (newName != project.name || h != project.wallHeight || t != project.wallThickness || roof != project.roofEnabled) {
-                    commit(project.copy(name = newName.ifBlank { project.name }, wallHeight = h, wallThickness = t, roofEnabled = roof))
+                val moodNow = Lighting.byId(project.lighting).id
+                if (newName != project.name || h != project.wallHeight || t != project.wallThickness || roof != project.roofEnabled || mood != moodNow) {
+                    commit(project.copy(name = newName.ifBlank { project.name }, wallHeight = h, wallThickness = t, roofEnabled = roof, lighting = mood))
                     if (roof != project.roofEnabled) toast(if (roof) "🏠 Gabled roof enabled in 3D view" else "Roof hidden in 3D view")
+                    if (mood != moodNow) toast("💡 3D lighting: ${Lighting.byId(mood).label} mood")
                 }
                 settingsOpen = false
             },
@@ -2225,16 +2281,22 @@ private fun CatalogSheet(
 
 @Composable
 private fun AiSheet(
+    project: Project,
     messages: List<AssistantMessage>,
     busy: Boolean,
     input: String,
     onInput: (String) -> Unit,
-    onSend: (String) -> Unit
+    onSend: (String) -> Unit,
+    onApplyProject: (Project, String) -> Unit
 ) {
+    var tab by remember { mutableStateOf(0) }
     val suggestions = listOf(
-        "Design my living room",
-        "Design my bedroom",
-        "Add a kitchen",
+        "Design a modern 2BHK apartment",
+        "Design a Scandinavian living room",
+        "Makeover in Japandi style",
+        "Analyze my plan",
+        "Switch to golden hour lighting",
+        "Design a 12x14 luxury bedroom",
         "Add a sofa to the living room",
         "Add a window to the bedroom",
         "Add a door to the kitchen",
@@ -2247,20 +2309,45 @@ private fun AiSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .fillMaxHeight(0.8f)
+            .fillMaxHeight(0.86f)
             .padding(horizontal = 16.dp)
             .imePadding()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("✨ AI Assistant", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("Free", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text("✨ AI Studio", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("100% free", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
         Text(
-            "Built-in offline designer • optional cloud model in project settings",
+            "Offline AI designer • assistant, makeovers, plan check, moodboards & lighting",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = tab == 0,
+                onClick = { tab = 0 },
+                label = { Text("💬 Assistant") },
+                modifier = Modifier.weight(1f)
+            )
+            FilterChip(
+                selected = tab == 1,
+                onClick = { tab = 1 },
+                label = { Text("🎨 AI Studio") },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (tab == 1) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                AiStudioTab(project = project, onApply = onApplyProject)
+            }
+            Spacer(Modifier.height(12.dp))
+            return@Column
+        }
+        Spacer(Modifier.height(4.dp))
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -2270,7 +2357,7 @@ private fun AiSheet(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Tell me what to design — I can furnish rooms, add or remove furniture, doors and windows, change colors and resize rooms.",
+                            "Tell me what to design — I can generate a full 1–4 BHK home or single room, restyle your plan in any look, run a plan check, change 3D lighting, furnish rooms, add doors, windows and furniture, change colors and resize rooms.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2720,7 +2807,8 @@ private fun ProjectSettingsDialog(
     wallHeight: Float,
     wallThickness: Float,
     roofEnabled: Boolean,
-    onApply: (String, LengthUnit, Float, Float, Boolean) -> Unit,
+    lighting: String,
+    onApply: (String, LengthUnit, Float, Float, Boolean, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var nameText by remember { mutableStateOf(name) }
@@ -2728,6 +2816,7 @@ private fun ProjectSettingsDialog(
     var heightText by remember { mutableStateOf(unitInput(wallHeight, selectedUnit)) }
     var thickText by remember { mutableStateOf(unitInput(wallThickness, selectedUnit)) }
     var roof by remember { mutableStateOf(roofEnabled) }
+    var lightMood by remember { mutableStateOf(Lighting.byId(lighting).id) }
     var error by remember { mutableStateOf<String?>(null) }
 
     androidx.compose.material3.AlertDialog(
@@ -2797,8 +2886,21 @@ private fun ProjectSettingsDialog(
                         label = { Text(if (roof) "🏠 Gabled roof: On" else "🏠 Gabled roof: Off") }
                     )
                 }
+                Text("3D lighting mood", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Lighting.presets.forEach { lp ->
+                        FilterChip(
+                            selected = lightMood == lp.id,
+                            onClick = { lightMood = lp.id },
+                            label = { Text("${lp.emoji} ${lp.label}") }
+                        )
+                    }
+                }
                 Text(
-                    "Roof adds a gabled roof over the top floor in 3D. Everything is free: no subscriptions, no ads, unlimited 3D renders and exports.",
+                    "Roof adds a gabled roof over the top floor in 3D. Lighting mood sets the sun angle, sky colour and warm/cool tint in 3D and renders. Everything is free: no subscriptions, no ads, unlimited 3D renders and exports.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2811,7 +2913,7 @@ private fun ProjectSettingsDialog(
                 if (h == null || t == null || h < 150f || h > 600f || t < 5f || t > 60f) {
                     error = "Wall height must be ${formatLenShort(150f, selectedUnit)}–${formatLenShort(600f, selectedUnit)}, thickness ${formatLenShort(5f, selectedUnit)}–${formatLenShort(60f, selectedUnit)}"
                 } else {
-                    onApply(nameText.trim(), selectedUnit, h, t, roof)
+                    onApply(nameText.trim(), selectedUnit, h, t, roof, lightMood)
                 }
             }) { Text("Save") }
         },

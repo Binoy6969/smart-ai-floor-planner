@@ -215,7 +215,9 @@ data class Project(
     val traceH: Float = 450f,
     val traceOpacity: Float = 0.45f,
     /** Draw a free gabled roof over the top floor in the 3D view. */
-    val roofEnabled: Boolean = false
+    val roofEnabled: Boolean = false,
+    /** 3D lighting mood preset id: Day, Golden, Night, Studio or Cozy. */
+    val lighting: String = "Day"
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name)
@@ -238,6 +240,7 @@ data class Project(
         .put("traceH", traceH.toDouble())
         .put("traceOpacity", traceOpacity.toDouble())
         .put("roofEnabled", roofEnabled)
+        .put("lighting", lighting)
 
     companion object {
         fun fromJson(o: JSONObject): Project {
@@ -284,7 +287,8 @@ data class Project(
                 traceW = o.optDouble("traceW", 600.0).toFloat(),
                 traceH = o.optDouble("traceH", 450.0).toFloat(),
                 traceOpacity = o.optDouble("traceOpacity", 0.45).toFloat().coerceIn(0.05f, 1f),
-                roofEnabled = o.optBoolean("roofEnabled", false)
+                roofEnabled = o.optBoolean("roofEnabled", false),
+                lighting = o.optString("lighting", "Day").ifBlank { "Day" }
             )
         }
     }

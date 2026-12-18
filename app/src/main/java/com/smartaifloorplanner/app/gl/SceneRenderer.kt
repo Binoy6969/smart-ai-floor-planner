@@ -8,6 +8,7 @@ import android.opengl.Matrix
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
+import com.smartaifloorplanner.app.data.Lighting
 import com.smartaifloorplanner.app.data.Project
 import com.smartaifloorplanner.app.data.bounds
 import com.smartaifloorplanner.app.data.usedFloorCount
@@ -165,6 +166,8 @@ class SceneRenderer : GLSurfaceView.Renderer {
     private var aColor = 0
     private var uMvp = 0
     private var uLight = 0
+    private var uAmbient = 0
+    private var uTint = 0
 
     private var vertexBuffer: FloatBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var vertexCount = 0
@@ -196,12 +199,14 @@ class SceneRenderer : GLSurfaceView.Renderer {
     private val fragmentShader = """
         precision mediump float;
         uniform vec3 uLight;
+        uniform float uAmbient;
+        uniform vec3 uTint;
         varying vec4 vColor;
         varying vec3 vNorm;
         void main() {
             float d = max(dot(normalize(vNorm), normalize(uLight)), 0.0);
-            float shade = 0.52 + 0.48 * d;
-            gl_FragColor = vec4(vColor.rgb * shade, 1.0);
+            float shade = uAmbient + (1.0 - uAmbient) * d;
+            gl_FragColor = vec4(vColor.rgb * shade * uTint, 1.0);
         }
     """.trimIndent()
 
@@ -234,6 +239,8 @@ class SceneRenderer : GLSurfaceView.Renderer {
         aColor = GLES20.glGetAttribLocation(program, "aColor")
         uMvp = GLES20.glGetUniformLocation(program, "uMvp")
         uLight = GLES20.glGetUniformLocation(program, "uLight")
+        uAmbient = GLES20.glGetUniformLocation(program, "uAmbient")
+        uTint = GLES20.glGetUniformLocation(program, "uTint")
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -248,7 +255,9 @@ class SceneRenderer : GLSurfaceView.Renderer {
             currentProject = it
             buildMesh(it)
         }
+        var lp = Lighting.byId(null)
         currentProject?.let { project ->
+            lp = Lighting.byId(project.lighting)
             val b = project.bounds()
             val floors = project.usedFloorCount()
             val key = if (b == null) "empty" else "${b[0]},${b[1]},${b[2]},${b[3]},${floors},${project.wallHeight},${project.floorHeight},${project.roofEnabled}"
@@ -269,6 +278,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
 
         if (autoRotate) yaw = (yaw + 0.55f) % 360f
 
+        GLES20.glClearColor(lp.skyR, lp.skyG, lp.skyB, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
         val yawRad = Math.toRadians(yaw.toDouble())
@@ -285,7 +295,9 @@ class SceneRenderer : GLSurfaceView.Renderer {
         if (vertexCount > 0) {
             GLES20.glUseProgram(program)
             GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
-            GLES20.glUniform3f(uLight, 0.45f, 1.0f, 0.35f)
+            GLES20.glUniform3f(uLight, lp.lightX, lp.lightY, lp.lightZ)
+            GLES20.glUniform1f(uAmbient, lp.ambient)
+            GLES20.glUniform3f(uTint, lp.tintR, lp.tintG, lp.tintB)
             vertexBuffer.position(0)
             GLES20.glEnableVertexAttribArray(aPos)
             GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, 40, vertexBuffer)

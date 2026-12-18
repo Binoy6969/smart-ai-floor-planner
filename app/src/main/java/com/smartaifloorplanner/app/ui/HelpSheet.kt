@@ -33,7 +33,7 @@ private fun helpSections(): List<HelpSection> = listOf(
     HelpSection(
         "🚀", "Quick start",
         listOf(
-            "1. On the home screen tap New project — choose Blank, one of the 10 one-room templates, or one of the 11 ready-made gallery designs (including an L-shaped 2BHK and a two-storey terrace villa).",
+            "1. On the home screen, type an idea in the ✨ AI Design Studio card (e.g. \"modern 2BHK apartment\" or \"Scandinavian living room\"), pick a style chip and tap ✨ Generate my design — or tap New project for a blank plan, one of the 10 one-room templates, or one of the 11 gallery designs.",
             "2. In the editor, pick a tool from the bottom bar and work on the grid. Two fingers pan and zoom the plan.",
             "3. Tap anything to select it. A property bar appears at the bottom with colour, size, flip and edit options.",
             "4. Your project saves automatically after every change. Tap ← (top-left) to go back home.",
@@ -120,7 +120,12 @@ private fun helpSections(): List<HelpSection> = listOf(
         "✨", "AI Assistant — free, works offline",
         listOf(
             "Open ✨ AI in the editor and type a command or tap a suggestion. Examples:",
+            "• \"Design a modern 2BHK apartment\" · \"Scandinavian 1BHK\" · \"Luxury 3BHK\" · \"Two-storey duplex\" · \"Terrace villa\" — generates a complete furnished home with palette, doors, windows and cost estimate (replaces the canvas; Undo ↶ restores it).",
+            "• \"Design a 12x14 luxury bedroom\" · \"Design a boho living room in Japandi style\" — single room with exact size and palette.",
             "• \"Design my living room\" · \"Design my bedroom\" · \"Design my office\" — furnishes that room (creates it if missing).",
+            "• \"Makeover in Japandi style\" · \"Restyle the kitchen in coastal style\" · \"Refurnish in luxury style\" — AI makeover (refurnish replaces furniture too).",
+            "• \"Analyze my plan\" — AI plan check with a score, grade and improvement tips.",
+            "• \"Switch to night lighting\" · \"golden hour lighting\" · \"studio lighting\" · \"cozy lighting\" — sets the 3D lighting mood.",
             "• \"Add a sofa to the living room\" · \"Add a window to the bedroom\" · \"Add a door to the kitchen\" · \"Add stairs\".",
             "• \"Add a kitchen\" · \"Add a bathroom\" · \"Add a corridor\" — new rooms with sensible size and openings.",
             "• \"Paint the walls blue\" · \"Paint all walls white\" · \"Change the floor to oak wood\" · \"Make the sofa green\".",
@@ -130,6 +135,18 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• \"What's in my project?\" — lists every room, item and opening.",
             "• \"Add a roof for 3D\" · \"Remove the roof\" — toggles the gabled roof on the top floor.",
             "• \"Estimate my project cost\" — returns a free offline BOQ cost estimate. Floor commands also understand marble, terrazzo, herringbone and checker."
+        )
+    ),
+    HelpSection(
+        "🎨", "AI Studio — makeovers, plan check & moodboards",
+        listOf(
+            "Open ✨ AI → 🎨 AI Studio tab in the editor (everything is offline, private and free).",
+            "• 🔍 AI Plan Check scores your plan out of 100 with a grade, design tips, room/area counts, light fixtures, windows, doors and indicative cost. It updates live as you edit.",
+            "• 🎨 AI Makeover: pick one of the 12 looks (Modern, Scandinavian, Minimalist, Industrial, Japandi, Bohemian, Luxury, Indian, Coastal, Mid-Century, Kids, Outdoor), choose All rooms or a single room, then tap Makeover (repaint walls/floors + recolour furniture) or Refurnish (also replaces loose furniture). Stairs, columns, pools and partitions are kept. Undo ↶ restores the old look.",
+            "• 💡 3D Lighting Moods: Day, Golden, Night, Studio and Cozy — change sky colour, sun angle, ambient light and tint in 3D and saved renders. Also available from the 3D view's mood bar and ⋮ → Project settings.",
+            "• ✨ One-tap AI Designs: complete homes and rooms such as Modern 2BHK, Scandinavian 1BHK, Luxury 3BHK, Japandi studio, Terrace villa and Duplex.",
+            "• 🖼️ AI Moodboard: exports a 1080×1440 concept board in the selected makeover style with colour palette, floor finish, mini floor plan, design notes, key pieces and indicative cost — Save PNG (Pictures/Smart AI Floor Planner), Share or export PDF (Downloads). No watermark.",
+            "• Home screen ✨ AI Design Studio card: type any prompt, pick a style chip or tap a quick idea to generate a plan instantly; search finds styles, templates and gallery designs."
         )
     ),
     HelpSection(
@@ -200,6 +217,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Drag to orbit, pinch to zoom. The 3D scene includes all floors, walls, partitions, doors, windows and furniture.",
             "• Tap 📷 Render 3D to save a PNG of the current 3D angle for free.",
             "• Tap 🔄 Tour for an auto-rotating 360° view (⏸ Tour stops it).",
+            "• Tap the 💡 Mood bar in 3D (or ⋮ → Project settings) to switch between Day, Golden, Night, Studio and Cozy lighting — sky colour, sun angle and warm/cool tint update live.",
             "• Turn on 🏠 Gabled roof in ⋮ → Project settings to add a gabled roof with ridge cap over the top floor."
         )
     ),
@@ -211,7 +229,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Privacy & data safety dialog is in Home → ⚙️ Settings → 🔒 Privacy.",
             "• Support, comments & bug reports: dethlive@gmail.com",
             "• Privacy policy: https://binoy6969.github.io/Binoy6969/",
-            "• Smart AI Floor Planner 1.1.0 — 100% free, made for Android 7.0+."
+            "• Smart AI Floor Planner 1.2.0 — 100% free, made for Android 7.0+."
         )
     )
 )
@@ -278,7 +296,7 @@ fun HelpSheetContent() {
             item {
                 SelectionContainer {
                     Text(
-                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner 1.1.0",
+                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner 1.2.0",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)

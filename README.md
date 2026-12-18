@@ -4,7 +4,7 @@
 No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and every export are 100% free.
 
 - **Package:** `com.smartaifloorplanner.app`
-- **Version:** 1.1.0 (versionCode 2) · Android 7.0+ (API 24)
+- **Version:** 1.2.0 (versionCode 3) · Android 7.0+ (API 24)
 - **Tech:** Kotlin + Jetpack Compose, single module, no third-party UI or analytics libraries
 - **Download:** [Releases](../../releases) — APK + AAB
 - **Privacy policy:** https://binoy6969.github.io/Binoy6969/
@@ -25,8 +25,12 @@ No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and ever
 - **Multi-floor plans** — add, switch, duplicate and delete floors, storey height for 3D
 - **Templates & gallery** — 10 quick-start templates and 11 ready-made designs (Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café, L-Shaped 2BHK, Terrace Villa, Yoga Studio, Boutique Hotel Suite, Startup Studio Office)
 - **3D view** — orbit, zoom, optional gabled roof over the top floor, auto-rotating 360° tour and free 3D PNG render
-- **Exports (all free)** — PDF of all floors, 2D plan PNGs with floor patterns, 3D render PNG, OBJ 3D model, CSV, project JSON, cost-estimate PNG/PDF
-- **AI assistant** — built-in offline command engine with natural-language plan editing (including roof on/off, floor finishes and cost estimates); optional user-supplied OpenAI-compatible cloud model (OpenAI, OpenRouter, Groq, Ollama, custom endpoint) with the API key encrypted via Android Keystore
+- **3D lighting moods** — Day, Golden, Night, Studio and Cozy presets switch the sky colour, sun angle, ambient light and warm/cool tint live in 3D and renders; saved per project
+- **AI Design Studio (home)** — redesigned AI-first home with a working prompt card, 12 style cards with procedural mini floor-plan previews, quick ideas, live search across styles/templates/gallery, one-tap room templates and gallery designs
+- **AI Studio (in editor)** — 12-look AI Makeover (repaint + recolour) and Refurnish (new furniture layout), live AI Plan Check (score /100, grade, tips and stats), one-tap complete-home designs and four built-in AI design engines (12 styles, studio/1–4 BHK, duplex, villa, single room with exact dimensions)
+- **AI Moodboard** — shareable 1080×1440 concept board generated on-device (palette, floor finish, mini plan, design notes, key pieces, indicative cost); save PNG, share or export PDF, no watermark
+- **Exports (all free)** — PDF of all floors, 2D plan PNGs with floor patterns, 3D render PNG, OBJ 3D model, CSV, project JSON, cost-estimate PNG/PDF, AI moodboard PNG/PDF
+- **AI assistant** — built-in offline command engine with natural-language plan editing (whole-home design, makeover/restyle, plan check, lighting moods, roof on/off, floor finishes and cost estimates); optional user-supplied OpenAI-compatible cloud model (OpenAI, OpenRouter, Groq, Ollama, custom endpoint) with the API key encrypted via Android Keystore
 - **In-app Help & Guide** — step-by-step manual for every tool, AI commands and cloud setup
 
 ## Privacy

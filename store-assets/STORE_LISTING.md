@@ -3,7 +3,7 @@
 ## App identity
 - **App name:** Smart AI Floor Planner (22 characters — fits Play/Indus 30-char title limit)
 - **Package:** com.smartaifloorplanner.app
-- **Version:** 1.1.0 (versionCode 2)
+- **Version:** 1.2.0 (versionCode 3)
 - **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
 - **Price:** Free
 - **Contains ads:** No
@@ -49,18 +49,28 @@ Smart AI Floor Planner is a free, offline-first home and floor plan design app. 
 • Drag corner handles to resize, orange handle to rotate, or type exact values
 • Corridor, bathroom and other smart room presets with automatic furnishing
 
+**AI DESIGN STUDIO — FREE & OFFLINE**
+• Home AI Designer: type any idea ("modern 2BHK apartment", "Scandinavian living room") and get a furnished 2D & 3D plan with palette, doors, windows and cost estimate
+• 12 curated styles: Modern, Scandinavian, Minimalist, Industrial, Japandi, Bohemian, Luxury, Indian, Coastal, Mid-Century, Kids and Outdoor
+• One-tap AI homes: studio, 1BHK, 2BHK, 3BHK, 4BHK, duplex and terrace villa — or a single room with exact dimensions
+• AI Makeover: restyle walls, floors and furniture colours in any look, per room or whole home
+• Refurnish: replace loose furniture with a fresh layout in the chosen style (stairs, columns, pools and partitions kept)
+• AI Plan Check: live score out of 100, grade, improvement tips and design stats
+• AI Moodboard: export a 1080×1440 concept board (palette, mini plan, notes, key pieces, cost) as PNG, PDF or share — no watermark
+
 **SMART AI ASSISTANT**
 • Built-in offline assistant — free and works without internet
-• Commands: design rooms, add/remove furniture, add corridors, bathrooms, floors, doors, windows, stairs, partition walls and labels
+• Commands: design whole homes or rooms, makeovers, plan check, lighting moods, add/remove furniture, add corridors, bathrooms, floors, doors, windows, stairs, partition walls and labels
 • Flip door swings, change wall/floor colours and finishes, resize rooms
 • Roof on/off commands and instant cost-estimate questions
 • Advanced colour names (teal, navy, coral, sage, mustard, peach and more)
 • Optional cloud AI with your own key: OpenAI, OpenRouter, Groq, local Ollama or any OpenAI-compatible provider
 • Cloud AI is off by default; your API key is encrypted on-device
 
-**3D VIEW & RENDERS**
+**3D VIEW, LIGHTING & RENDERS**
 • Real-time 3D view of all floors
 • Orbit and pinch-zoom, optional gabled roof over the top floor
+• 5 lighting moods — Day, Golden, Night, Studio and Cozy — change sky, sun angle and warm/cool tint live
 • Auto-rotating 360° tour button
 • Save 3D renders as PNG for free
 
@@ -138,6 +148,18 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Complete Data Safety, Content Rating, Ads, Target Audience declarations.
 - [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
 - [ ] After production rollout, increment `versionCode` for every future update.
+
+## Release notes (version 1.2.0)
+Smart AI Floor Planner 1.2.0 — AI-first redesign, still 100% free with no ads or subscriptions:
+- Redesigned AI-first Home: working AI Designer prompt card, style chips, quick ideas, live search, style cards and procedural mini floor-plan previews
+- AI Studio in the editor with two tabs: Assistant and AI Studio
+- AI Makeover (12 looks, whole-home or single room) and Refurnish (fresh furniture layout) in one tap
+- Live AI Plan Check with score /100, grade, stats and improvement tips
+- One-tap complete-home generators: studio, 1–4 BHK, duplex and terrace villa
+- AI Moodboard / concept board (1080×1440) exportable as PNG, PDF or share — no watermark
+- 5 free 3D lighting moods (Day, Golden, Night, Studio, Cozy) with live sky, sun angle and tint
+- New AI assistant commands: whole-home design, dimensioned room design, makeover/restyle, plan check and lighting
+- Everything from 1.1.0 included
 
 ## Release notes (version 1.1.0)
 Smart AI Floor Planner 1.1.0 — everything free, no ads or subscriptions:

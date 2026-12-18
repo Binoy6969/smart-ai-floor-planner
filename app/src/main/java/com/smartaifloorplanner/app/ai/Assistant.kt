@@ -4,11 +4,13 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.smartaifloorplanner.app.data.AiDesigner
 import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.CatalogItem
 import com.smartaifloorplanner.app.data.Estimate
 import com.smartaifloorplanner.app.data.Finishes
 import com.smartaifloorplanner.app.data.Furnish
+import com.smartaifloorplanner.app.data.Lighting
 import com.smartaifloorplanner.app.data.Opening
 import com.smartaifloorplanner.app.data.Partition
 import com.smartaifloorplanner.app.data.PlanLabel
@@ -178,7 +180,10 @@ class Assistant(private val context: Context) {
 
     private fun fallback(input: String): String {
         return "I can design and edit your home right here, for free. Try one of these:\n" +
-            "• \"Design my living room\"\n" +
+            "• \"Design a modern 2BHK apartment\" or \"Scandinavian 12x14 bedroom\"\n" +
+            "• \"Makeover in Japandi style\" or \"Refurnish in luxury style\"\n" +
+            "• \"Analyze my plan\" — AI plan check score + tips\n" +
+            "• \"Switch to night lighting\" / \"golden hour lighting\"\n" +
             "• \"Add a sofa to the bedroom\"\n" +
             "• \"Paint the walls blue\"\n" +
             "• \"Make the room 5x4\"\n" +
@@ -349,29 +354,137 @@ class Assistant(private val context: Context) {
             }
         }
 
+        // AI plan check / score (rule-based, works offline)
+        if (Regex("\\b(plan check|check (?:my |the )?plan|analy[sz]e|analysis|review|score|rate my|audit|inspect|feedback|critique)\\b").containsMatchIn(t) &&
+            colorNameArgb(t) == null &&
+            Regex("\\b(plan|project|home|design|layout|room|house|apartment|space|it|this)\\b").containsMatchIn(t)
+        ) {
+            return AssistantReply(AiDesigner.analysisText(project), project)
+        }
+
+        // Moodboard / concept board guidance
+        if (Regex("\\b(mood ?board|concept board|inspiration board|design board|style board)\\b").containsMatchIn(t)) {
+            val st = AiDesigner.detectStyle(t) ?: AiDesigner.bestStyleFor(project)
+            return AssistantReply(
+                "🎨 Open ✨ AI → 🎨 Studio tab → Moodboard PNG to generate a 1080×1440 ${st.name} concept board with palette, mini plan, design notes and cost — then save to Pictures, export as PDF or share. 100% free and offline.",
+                project
+            )
+        }
+
+        // Whole-home AI designer (studio, 1–4 BHK, duplex, villa, apartment) & dimensioned room briefs
+        val designVerb = Regex("\\b(design|create|generate|build|plan|make|give|suggest|want|need|dream|imagine|show|furnish)\\b").containsMatchIn(t)
+
+        // 3D lighting mood (LightMix-style presets)
+        val lightNoun = Regex("\\b(lighting|light|lights|mood|ambiance|ambience|atmosphere|preset)\\b").containsMatchIn(t)
+        val timeWord = Regex("\\b(night|golden hour|sunset|sunrise|daylight|evening|midnight|moon)\\b").containsMatchIn(t)
+        val lightVerb = Regex("\\b(switch|set|change|use|turn|apply|enable|go|put|make|give|try|want|need|show|add)\\b").containsMatchIn(t)
+        val cozyWord = Regex("\\b(cozy|cosy|candlelight|candle light|romantic|intimate)\\b").containsMatchIn(t)
+        val addLight = Regex("\\b(add|place|put|remove|delete|need|want|more|make)\\b").containsMatchIn(t) &&
+            Regex("\\b(lamp|lamps|lights?|fixtures?|sconce|chandelier)\\b").containsMatchIn(t)
+        val lightingIntent = !addLight && !(designVerb && !lightNoun && !cozyWord) &&
+            (lightNoun || (timeWord && lightVerb) || (cozyWord && lightNoun) ||
+                Regex("^(day|golden|night|studio|cozy|cosy)$").containsMatchIn(t.trim()))
+        if (lightingIntent) {
+            val preset = when {
+                Regex("\\b(night|evening|dark|moon|midnight)\\b").containsMatchIn(t) -> "Night"
+                Regex("\\b(golden|sunset|sunrise|warm)\\b").containsMatchIn(t) -> "Golden"
+                Regex("\\b(cozy|cosy|candle|romantic|intimate)\\b").containsMatchIn(t) -> "Cozy"
+                Regex("\\b(studio|photo|product|professional)\\b").containsMatchIn(t) -> "Studio"
+                Regex("\\b(day|daylight|bright|morning|noon|natural)\\b").containsMatchIn(t) -> "Day"
+                else -> {
+                    val idx = Lighting.presets.indexOfFirst { it.id == project.lighting }
+                    Lighting.presets[((if (idx < 0) 0 else idx) + 1) % Lighting.presets.size].id
+                }
+            }
+            val lp = Lighting.byId(preset)
+            return AssistantReply(
+                "Set 3D lighting to ${lp.emoji} ${lp.label} mood. Open 3D view to see the new sky, tint and sun angle — the 5 moods are Day, Golden, Night, Studio and Cozy.",
+                project.copy(lighting = lp.id, updatedAt = System.currentTimeMillis())
+            )
+        }
+
+        val specialPrompt = Regex("\\b(cafe|café|coffee shop|restaurant|bistro|bakery|yoga studio|wellness studio|hotel suite|boutique hotel)\\b").containsMatchIn(t)
+        val wholeHomePrompt = (designVerb && (AiDesigner.isWholeHomeRequest(t) || specialPrompt)) ||
+            (Regex("\\b([1-4]\\s*-?\\s*bhk|duplex|villa|bungalow)\\b").containsMatchIn(t) && AiDesigner.isWholeHomeRequest(t))
+        val promptDims = designVerb && AiDesigner.parse(text).widthCm != null && !t.contains("resize") &&
+            !Regex("\\bmake (?:the|my|this) room\\b").containsMatchIn(t)
+        if (colorNameArgb(t) == null && !t.contains("wall") && !t.contains("floor color") && (wholeHomePrompt || promptDims)) {
+            val generated = AiDesigner.design(text)
+            val brief = AiDesigner.parse(text)
+            val replaced = project.rooms.isNotEmpty()
+            val proj = generated.copy(id = project.id, updatedAt = System.currentTimeMillis())
+            val area = ((generated.rooms.sumOf { (it.w * it.h).toDouble() } / 10000.0) * 10.0).toInt() / 10.0
+            return AssistantReply(
+                "✨ Designed ${generated.name} in ${brief.style.name} style: ${generated.rooms.size} room(s), ${generated.items.size} pieces of furniture, ${generated.openings.size} door(s)/window(s) and ${area}m² of living space with a matching palette, floors and a free cost estimate. " +
+                    (if (replaced) "It replaced the canvas — tap ↶ Undo to bring your previous plan back." else "Tap 📷 Render 3D for a free render or tell me what to change."),
+                proj
+            )
+        }
+
+        // Style makeover / restyle (paint + floor + furniture colours, or full refurnish)
+        val look = AiDesigner.detectStyle(t)
+        val designWord = Regex("\\b(design|furnish|decorate|arrange|auto[- ]?furnish|auto[- ]?design)\\b").containsMatchIn(t)
+        val makeoverVerb = Regex("\\b(makeover|make over|restyle|redecorate|refresh|renew|transform|change (?:the )?style|new style|switch (?:to|style)|apply|use|give it|moderni[sz]e|update|upgrade|style my|style the|make it|make this|make my)\\b").containsMatchIn(t)
+        val inStylePhrase = Regex("\\bin\\s+[a-z][a-z -]{2,20}\\s+style\\b").containsMatchIn(t)
+        if (look != null && !designWord && (makeoverVerb || inStylePhrase)) {
+            if (project.rooms.isEmpty()) {
+                return AssistantReply("Add a room or design a home first, then ask me to restyle it in ${look.name} style.", project)
+            }
+            val replace = Regex("\\b(replace|refurnish|refurbish|new furniture|from scratch|complete makeover|full makeover|gut)\\b").containsMatchIn(t)
+            val wholeHome = Regex("\\b(whole|entire|full|all rooms|every room|home|house|apartment)\\b").containsMatchIn(t) && !inStylePhrase ||
+                Regex("\\b(whole|entire|all rooms|every room)\\b").containsMatchIn(t)
+            val singleRoom = if (!wholeHome) {
+                Regex("\\b(living room|bedroom|kitchen|bathroom|office|study|hall|hallway|corridor|dining|kids room|nursery|terrace|balcony|dressing)\\b").containsMatchIn(t)
+            } else false
+            val targetRoom = if (singleRoom) pickRoom(project, t, null) else null
+            if (singleRoom && targetRoom == null) {
+                val names = project.rooms.joinToString(", ") { it.name }
+                return AssistantReply(
+                    "I couldn't find that room in your plan. Your rooms: $names. Try \"restyle all rooms in ${look.name} style\" or add the room first.",
+                    project
+                )
+            }
+            val styled = AiDesigner.restyle(project, look.id, replaceFurniture = replace, roomId = targetRoom?.id)
+                .copy(updatedAt = System.currentTimeMillis())
+            val scope = if (targetRoom != null) "the ${targetRoom.name}" else "all ${project.rooms.size} room(s)"
+            return AssistantReply(
+                if (replace) "🎨 Gave $scope a full ${look.emoji} ${look.name} makeover — repainted walls and floors and refurnished with the new palette. Tap ↶ Undo to restore the old look."
+                else "🎨 Restyled $scope in ${look.emoji} ${look.name}: new wall paint, floor finish and furniture colours. Say \"refurnish in ${look.name} style\" to also replace all furniture. Tap ↶ Undo to restore the old look.",
+                styled
+            )
+        }
+
         // Design / furnish / decorate / style
         val designMatch = Regex("\\b(design|furnish|decorate|arrange|style|makeover|auto[- ]?furnish|auto[- ]?design)\\b").find(t)
-        if (designMatch != null) {
+        val implicitDesign = look != null && !designWord && AiDesigner.detectRoomStyle(t) != null && t.split(Regex("\\s+")).size <= 10
+        if (designMatch != null || implicitDesign) {
+            val paletteLook = AiDesigner.detectStyle(t)
             val style = detectStyle(t) ?: styleForExisting(project, t)
             val roomName = roomLabel(style, t)
             val targetRoom = pickRoom(project, t, style)
             var proj = project
             val room: Room
             if (targetRoom != null) {
-                room = targetRoom
+                room = if (paletteLook != null) AiDesigner.paintRoom(targetRoom, paletteLook) else targetRoom
+                if (paletteLook != null && room != targetRoom) {
+                    proj = proj.copy(rooms = proj.rooms.map { if (it.id == room.id) room else it })
+                }
                 val inside = proj.items.filter { it.floor == room.floor && it.x >= room.x && it.x <= room.x + room.w && it.y >= room.y && it.y <= room.y + room.h }
                 proj = proj.copy(items = proj.items - inside, updatedAt = System.currentTimeMillis())
             } else {
                 val x = if (proj.rooms.isEmpty()) 0f else proj.rooms.maxOf { it.x + it.w } + 60f
-                room = Room(name = roomName, x = x, y = 0f, w = 460f, h = 420f)
+                val baseRoom = Room(name = roomName, x = x, y = 0f, w = 460f, h = 420f)
+                room = if (paletteLook != null) AiDesigner.paintRoom(baseRoom, paletteLook) else baseRoom
                 proj = proj.copy(rooms = proj.rooms + room, updatedAt = System.currentTimeMillis())
             }
-            val added = Furnish.designRoom(room, style).map { it.copy(floor = room.floor) }
+            val addedRaw = Furnish.designRoom(room, style).map { it.copy(floor = room.floor) }
+            val added = if (paletteLook != null) AiDesigner.tintItems(addedRaw, paletteLook) else addedRaw
             val extraOpenings = if (proj.openings.none { it.roomId == room.id }) Furnish.defaultOpenings(room, style) else emptyList()
             proj = proj.copy(items = proj.items + added, openings = proj.openings + extraOpenings, updatedAt = System.currentTimeMillis())
             val names = added.joinToString(", ") { it.name }
+            val lookNote = if (paletteLook != null) " with a ${paletteLook.name} palette" else ""
             return AssistantReply(
-                "I designed your ${room.name} in a ${styleName(style)} style with ${added.size} pieces: $names. " +
+                "I designed your ${room.name} in a ${styleName(style)} style$lookNote with ${added.size} pieces: $names. " +
                     "You can drag anything around or ask me to change colors.",
                 proj
             )
@@ -841,7 +954,7 @@ class Assistant(private val context: Context) {
                 "Be concise and friendly (max 3 short sentences). " +
                 "Current project: ${project.name}. Rooms: ${projectSummary(project)}. " +
                 "You can control the app by adding ONE final line starting with 'CMD: ' with commands separated by ' | '. " +
-                "Commands: add <item> to <room> (item may be a door/window/stairs/structure/outdoor item); remove <item>; design <room>; add room <name> (bedroom, living room, kitchen, bathroom, office, corridor); add floor; flip doors outward|inward; flip door hinge; add partition wall; add label <text>; walls <color>; floor <color|wood|tile|carpet|marble|terrazzo|herringbone>; resize <room> <W>x<H> m; rotate <item>; roof on|off; clear items; clear all. " +
+                "Commands: add <item> to <room> (item may be a door/window/stairs/structure/outdoor item); remove <item>; design <room>; design a <style> 2BHK apartment (studio/1BHK/2BHK/3BHK/4BHK/duplex/villa); design a 12x14 <room> in <style> style; makeover in <style> style; refurnish in <style> style; analyze plan; add room <name> (bedroom, living room, kitchen, bathroom, office, corridor); add floor; flip doors outward|inward; flip door hinge; add partition wall; add label <text>; walls <color>; floor <color|wood|tile|carpet|marble|terrazzo|herringbone>; resize <room> <W>x<H> m; rotate <item>; roof on|off; lighting day|golden|night|studio|cozy; clear items; clear all. " +
                 "Only add a CMD line when the user asks for an edit. " +
                 "Catalog items: $catalogList."
             val messages = JSONArray()
