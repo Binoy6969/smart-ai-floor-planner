@@ -102,6 +102,7 @@ object Exporter {
             val rh = s(room.h)
             val floorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = room.floorColor }
             c.drawRect(l, t, l + rw, t + rh, floorPaint)
+            drawFloorPattern(c, room.floorType, l, t, rw, rh, pxPerCm)
 
             // openings cut into the wall
             for (o in project.openings.filter { it.roomId == room.id }) {
@@ -264,6 +265,133 @@ object Exporter {
             20f, footerY + 24f, footerPaint
         )
         return bmp
+    }
+
+    /** Procedural floor-finish pattern (same design language as the 2D editor) drawn over the room fill. */
+    private fun drawFloorPattern(c: Canvas, type: String, left: Float, top: Float, w: Float, h: Float, pxPerCm: Float) {
+        if (type.isBlank() || type == "Plain") return
+        val density = (pxPerCm * 1.5f).coerceIn(1.2f, 5f)
+        fun stroke(color: Int, alpha: Int, width: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color; this.alpha = alpha; style = Paint.Style.STROKE; strokeWidth = width
+        }
+        c.save()
+        c.clipRect(left, top, left + w, top + h)
+        when (type) {
+            "Tile", "Checker" -> {
+                val step = max(12f, 40f * pxPerCm)
+                if (type == "Checker") {
+                    val shade = Paint().apply { color = 0xFF263238.toInt(); alpha = 26 }
+                    var col = 0
+                    var x = left
+                    while (x < left + w) {
+                        var row = 0
+                        var y = top
+                        while (y < top + h) {
+                            if ((col + row) % 2 == 0) c.drawRect(x, y, min(x + step, left + w), min(y + step, top + h), shade)
+                            y += step; row++
+                        }
+                        x += step; col++
+                    }
+                }
+                val grid = stroke(0xFF263238.toInt(), 36, density)
+                var x = left
+                while (x <= left + w + 0.5f) { c.drawLine(x, top, x, top + h, grid); x += step }
+                var y = top
+                while (y <= top + h + 0.5f) { c.drawLine(left, y, left + w, y, grid); y += step }
+            }
+            "Marble" -> {
+                val vein = stroke(0xFF78909C.toInt(), 62, 2.2f * density)
+                for (i in 0..5) {
+                    val x0 = left + w * Finishes.hash(i, 3, 5)
+                    val y0 = top + h * Finishes.hash(i, 7, 5)
+                    val dx = (Finishes.hash(i, 11, 5) - 0.5f) * w * 0.9f
+                    val dy = (Finishes.hash(i, 13, 5) - 0.5f) * h * 0.9f
+                    c.drawLine(x0, y0, x0 + dx, y0 + dy, vein)
+                    val x1 = x0 + dx * 0.55f + (Finishes.hash(i, 17, 5) - 0.5f) * w * 0.25f
+                    val y1 = y0 + dy * 0.55f + (Finishes.hash(i, 19, 5) - 0.5f) * h * 0.25f
+                    c.drawLine(x0 + dx * 0.3f, y0 + dy * 0.3f, x1, y1, stroke(0xFFB0BEC5.toInt(), 72, 1.6f * density))
+                }
+            }
+            "Terrazzo" -> {
+                val cols = intArrayOf(0xFF8D6E63.toInt(), 0xFF90A4AE.toInt(), 0xFFB0BEC5.toInt(), 0xFFD7997A.toInt(), 0xFF80CBC4.toInt())
+                val step = max(11f, 22f * pxPerCm)
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = 88 }
+                var ix = 0
+                var x = left + step * 0.3f
+                while (x < left + w) {
+                    var iy = 0
+                    var y = top + step * 0.3f
+                    while (y < top + h) {
+                        val hx = Finishes.hash(ix, iy, 91)
+                        val hy = Finishes.hash(ix, iy, 37)
+                        val ci = (Finishes.hash(ix, iy, 53) * cols.size).toInt().coerceIn(0, cols.size - 1)
+                        p.color = cols[ci]
+                        c.drawCircle(x + (hy - 0.5f) * step * 0.7f, y + (hx - 0.5f) * step * 0.7f, (1.4f + hx * 2.6f) * pxPerCm, p)
+                        y += step; iy++
+                    }
+                    x += step; ix++
+                }
+            }
+            "Carpet" -> {
+                val step = max(5f, 7f * pxPerCm)
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF263238.toInt(); alpha = 30 }
+                val r = max(0.9f, 0.9f * density)
+                var ix = 0
+                var x = left + step * 0.5f
+                while (x < left + w) {
+                    var iy = 0
+                    var y = top + step * 0.5f
+                    while (y < top + h) {
+                        if ((ix + iy) % 2 == 0) c.drawCircle(x, y, r, p)
+                        y += step; iy++
+                    }
+                    x += step; ix++
+                }
+            }
+            "Concrete" -> {
+                val joint = stroke(0xFF263238.toInt(), 40, 1.4f * density)
+                val step = max(40f, 120f * pxPerCm)
+                var x = left + step
+                while (x < left + w) { c.drawLine(x, top, x, top + h, joint); x += step }
+                var y = top + step
+                while (y < top + h) { c.drawLine(left, y, left + w, y, joint); y += step }
+                val patch = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF546E7A.toInt(); alpha = 18 }
+                for (i in 0..3) {
+                    val cx = left + w * Finishes.hash(i, 1, 77)
+                    val cy = top + h * Finishes.hash(i, 2, 77)
+                    c.drawCircle(cx, cy, min(w, h) * (0.08f + 0.10f * Finishes.hash(i, 3, 77)), patch)
+                }
+            }
+            "Herringbone" -> {
+                val cell = max(10f, 26f * pxPerCm)
+                val ink = stroke(0xFF263238.toInt(), 44, 1.3f * density)
+                val cols = (w / cell).toInt() + 1
+                val rows = (h / cell).toInt() + 1
+                for (r in 0 until rows) for (col in 0 until cols) {
+                    val x = left + col * cell
+                    val y = top + r * cell
+                    val x2 = min(x + cell, left + w)
+                    val y2 = min(y + cell, top + h)
+                    if ((r + col) % 2 == 0) c.drawLine(x, y, x2, y2, ink) else c.drawLine(x2, y, x, y2, ink)
+                }
+            }
+            else -> { // Wood planks
+                val plank = max(9f, 17f * pxPerCm)
+                val seam = stroke(0xFF263238.toInt(), 32, 1.1f * density)
+                var yLine = top + plank
+                while (yLine < top + h) { c.drawLine(left, yLine, left + w, yLine, seam); yLine += plank }
+                val joint = max(30f, 110f * pxPerCm)
+                var yy = top
+                var rIdx = 0
+                while (yy < top + h) {
+                    val end = min(yy + plank, top + h)
+                    var x = left + joint * (0.35f + 0.4f * Finishes.hash(rIdx, 5, 23))
+                    while (x < left + w) { c.drawLine(x, yy, x, end, seam); x += joint }
+                    yy += plank; rIdx++
+                }
+            }
+        }
+        c.restore()
     }
 
     private fun drawOpeningSymbol(
@@ -663,8 +791,10 @@ object Exporter {
     }
 
     /** Saves a PDF into the device Downloads/Smart AI Floor Planner folder (no permissions needed on Android 10+). */
-    fun savePdfToDownloads(context: Context, project: Project, unit: LengthUnit, name: String): String {
-        val bytes = buildPdf(project, unit)
+    fun savePdfToDownloads(context: Context, project: Project, unit: LengthUnit, name: String): String =
+        savePdfBytesToDownloads(context, buildPdf(project, unit), name)
+
+    private fun savePdfBytesToDownloads(context: Context, bytes: ByteArray, name: String): String {
         val fileName = "${safeName(name)}_${System.currentTimeMillis()}.pdf"
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -688,4 +818,37 @@ object Exporter {
             "Could not save PDF (${e.message})"
         }
     }
+
+    /** Wraps any tall bitmap (for example the cost estimate) into a scrollable-looking multi-page A4 PDF. */
+    fun buildBitmapPdf(bmp: Bitmap): ByteArray {
+        val doc = PdfDocument()
+        val pageW = 595
+        val pageH = 842
+        val margin = 24f
+        val usableW = pageW - margin * 2
+        val scale = usableW / bmp.width
+        val sliceSourceH = ((pageH - margin * 2) / scale).toInt().coerceAtLeast(100)
+        var srcTop = 0
+        var pageNo = 1
+        while (srcTop < bmp.height) {
+            val srcH = min(sliceSourceH, bmp.height - srcTop)
+            val src = Bitmap.createBitmap(bmp, 0, srcTop, bmp.width, srcH)
+            val info = PdfDocument.PageInfo.Builder(pageW, pageH, pageNo++).create()
+            val page = doc.startPage(info)
+            val canvas = page.canvas
+            canvas.drawColor(android.graphics.Color.WHITE)
+            val dstH = srcH * scale
+            canvas.drawBitmap(src, null, RectF(margin, margin, margin + usableW, margin + dstH), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            doc.finishPage(page)
+            src.recycle()
+            srcTop += srcH
+        }
+        val out = java.io.ByteArrayOutputStream()
+        doc.writeTo(out)
+        doc.close()
+        return out.toByteArray()
+    }
+
+    fun saveBitmapPdfToDownloads(context: Context, bmp: Bitmap, name: String): String =
+        savePdfBytesToDownloads(context, buildBitmapPdf(bmp), name)
 }

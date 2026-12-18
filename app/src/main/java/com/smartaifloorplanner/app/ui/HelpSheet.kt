@@ -33,7 +33,7 @@ private fun helpSections(): List<HelpSection> = listOf(
     HelpSection(
         "🚀", "Quick start",
         listOf(
-            "1. On the home screen tap New project — choose Blank, a one-room template, or one of the 6 ready-made gallery designs.",
+            "1. On the home screen tap New project — choose Blank, one of the 10 one-room templates, or one of the 11 ready-made gallery designs (including an L-shaped 2BHK and a two-storey terrace villa).",
             "2. In the editor, pick a tool from the bottom bar and work on the grid. Two fingers pan and zoom the plan.",
             "3. Tap anything to select it. A property bar appears at the bottom with colour, size, flip and edit options.",
             "4. Your project saves automatically after every change. Tap ← (top-left) to go back home.",
@@ -56,7 +56,8 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• A new room gets a door and window chosen from its name (bedroom, kitchen, bathroom, corridor, studio, …).",
             "• Select a room and drag the blue corner/edge handles to resize it. Furniture inside is pushed to stay inside.",
             "• Tap ✏️ Edit on the room bar to type an exact name, width, height, floor type and floor colour.",
-            "• Room bar swatches recolour walls and floor for that room. Clear plan is in the top-right ⋮ menu (asks to confirm; undo restores it)."
+            "• Room bar swatches recolour walls and floor for that room. ✏️ Edit also has 8 procedural floor finishes (wood, herringbone, tile, marble, terrazzo, concrete, carpet, checker), a 🎨 Custom HSV colour picker for wall paint and floor colour, and 🔗 Attach adjoining room (Right/Left/Below/Above) which adds a matching room and cuts a connecting doorway in both shared walls.",
+            "• Clear plan is in the top-right ⋮ menu (asks to confirm; undo restores it)."
         )
     ),
     HelpSection(
@@ -78,12 +79,12 @@ private fun helpSections(): List<HelpSection> = listOf(
         )
     ),
     HelpSection(
-        "🛋️", "Furniture catalog (64 free items)",
+        "🛋️", "Furniture catalog (111 free items)",
         listOf(
-            "• Tap 🛋️ Catalog to browse every item — all free, no locked items. Use the category chips to filter.",
+            "• Tap 🛋️ Catalog to browse all 111 items across 14 categories — all free, no locked items. Use the category chips to filter.",
             "• New items are placed in the selected room (or the last room on the current floor).",
             "• Drag a selected item to move it. Drag the blue corner handles to resize; drag the orange dot to rotate (5° steps).",
-            "• Property bar: − Smaller / ＋ Bigger, 📐 Size for exact width, depth, height and rotation presets, colour swatches, ⧉ Copy, 🗑 Delete.",
+            "• Property bar: − Smaller / ＋ Bigger, ✏️ Size & colour for exact width, depth, height, rotation presets, colour swatches and a 🎨 Custom HSV colour picker, ⧉ Copy, 🗑 Delete.",
             "• Tap 🪜 Stairs to drop a staircase straight into the current room; also inside Catalog (stairs, spiral stairs, columns, railing, elevator, fireplace…)."
         )
     ),
@@ -108,10 +109,11 @@ private fun helpSections(): List<HelpSection> = listOf(
     HelpSection(
         "🖼️", "Templates, gallery & projects",
         listOf(
-            "• Home screen templates: Studio Apartment, Cozy Living Room, Bedroom, Home Office, Kitchen & Dining, Bathroom Retreat, Corridor & Hall.",
-            "• Gallery designs (in ⋮ or on home): Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café.",
+            "• Home screen templates (10): Studio Apartment, Cozy Living Room, Bedroom, Home Office, Kitchen & Dining, Bathroom Retreat, Corridor & Hall, Kids Room, Dining Room, Balcony Terrace.",
+            "• Gallery designs (in ⋮ or on home): Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café, L-Shaped 2BHK, Terrace Villa (2 floors + roof), Yoga Studio, Boutique Hotel Suite, Startup Studio Office.",
             "• Loading a gallery design replaces the current plan — Undo ↶ immediately restores your previous plan.",
-            "• Home → your project card: open, ⧉ Duplicate or 🗑 Delete (asks for confirmation). Everything is stored on your device."
+            "• Home → your project card: open, ⧉ Duplicate or 🗑 Delete (asks for confirmation). Everything is stored on your device.",
+            "• 📥 Import .json on the My projects header imports a project file exported from this app (or shared with you) as a new project with a fresh ID."
         )
     ),
     HelpSection(
@@ -125,7 +127,47 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• \"Flip the doors outward\" · \"Flip doors inward\" · \"Flip the door hinge\".",
             "• \"Add a partition wall\" · \"Add a label Living area\" · \"Add a floor\" · \"Make the room 5x4\" · \"Rotate the sofa left\".",
             "• \"Remove the sofa\" · \"Remove the kitchen\" · \"Clear furniture\" · \"Clear all\" · \"Rename the project to My Home\".",
-            "• \"What's in my project?\" — lists every room, item and opening."
+            "• \"What's in my project?\" — lists every room, item and opening.",
+            "• \"Add a roof for 3D\" · \"Remove the roof\" — toggles the gabled roof on the top floor.",
+            "• \"Estimate my project cost\" — returns a free offline BOQ cost estimate. Floor commands also understand marble, terrazzo, herringbone and checker."
+        )
+    ),
+    HelpSection(
+        "🎨", "Floor finishes & custom colours",
+        listOf(
+            "• Each room has 8 procedural finishes: Wood, Herringbone, Tile, Marble, Terrazzo, Concrete, Carpet and Checkerboard — all drawn in code, no downloaded textures.",
+            "• The finish pattern draws under the room in 2D and in PNG exports. Picking a finish resets the tint to its default; change it with floor colour swatches or 🎨 Custom.",
+            "• 🎨 Custom opens a free HSV colour picker (Hue, Saturation, Brightness sliders, quick shade swatches and hex preview). It works for room wall paint, floor colour, furniture items, doors/windows, partition walls and labels.",
+            "• In 3D the floor slab is tinted with your chosen floor colour."
+        )
+    ),
+    HelpSection(
+        "🔗", "Attach adjoining rooms",
+        listOf(
+            "• Select a room → ✏️ Edit → 🔗 Attach adjoining room. Choose Right ➡, Left ⬅, Below ⬇ or Above ⬆.",
+            "• A new room of the same width × height is added flush against that side, copying its floor finish and colours.",
+            "• Doors are automatically cut into both shared walls at the centre so the rooms connect.",
+            "• The new room becomes selected — drag it, resize it, or rename it; everything is one undo step."
+        )
+    ),
+    HelpSection(
+        "🧵", "Trace image under the plan",
+        listOf(
+            "• Open ⋮ → 🧵 Trace image over plan to pick a floor-plan photo, scan or sketch. The app copies it to private storage, so no storage permission is needed.",
+            "• The image appears beneath rooms and walls on the floor where you added it. Open ⋮ → 🧵 Trace image settings to adjust it.",
+            "• Sliders: Opacity (5–100%), Width (height follows the picture's aspect ratio), Position X and Y. 🎯 Center and 📐 Fit to rooms place it for you.",
+            "• Use 35–50% opacity, resize the trace to match one known wall, then draw rooms on top in ✏️ Room mode.",
+            "• 🔁 Replace image swaps the picture; 🗑 Remove deletes the file. Trace images stay on your device and are not included in PNG/PDF exports."
+        )
+    ),
+    HelpSection(
+        "💰", "Cost estimate (BOQ)",
+        listOf(
+            "• Open ⋮ → 💰 Cost estimate (BOQ) for an instant offline bill of quantities.",
+            "• It lists visible, editable rows grouped by floors & finishes, wall painting, partitions, doors & windows, and furniture/fittings — with quantities, unit rates and amounts.",
+            "• Indicative Indian market rates are built in (flooring by finish per m², wall paint ₹320/m², partition walls ₹380/m², per-opening and per-item prices, with category fallbacks).",
+            "• Save PNG to Pictures/Smart AI Floor Planner, Save PDF (multi-page) to Downloads/Smart AI Floor Planner, or Share PNG to any app — free, no watermark.",
+            "• The estimate is a planning aid, not a quotation. Actual prices vary by city, brand and finish. Ask the AI \"Estimate my project cost\" for a quick summary."
         )
     ),
     HelpSection(
@@ -156,7 +198,9 @@ private fun helpSections(): List<HelpSection> = listOf(
         listOf(
             "• Tap the 3D button in the top bar to switch from 2D to 3D and back with 2D.",
             "• Drag to orbit, pinch to zoom. The 3D scene includes all floors, walls, partitions, doors, windows and furniture.",
-            "• Tap 📷 Render 3D to save a PNG of the current 3D angle for free."
+            "• Tap 📷 Render 3D to save a PNG of the current 3D angle for free.",
+            "• Tap 🔄 Tour for an auto-rotating 360° view (⏸ Tour stops it).",
+            "• Turn on 🏠 Gabled roof in ⋮ → Project settings to add a gabled roof with ridge cap over the top floor."
         )
     ),
     HelpSection(
@@ -167,7 +211,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Privacy & data safety dialog is in Home → ⚙️ Settings → 🔒 Privacy.",
             "• Support, comments & bug reports: dethlive@gmail.com",
             "• Privacy policy: https://binoy6969.github.io/Binoy6969/",
-            "• Smart AI Floor Planner 1.0.0 — 100% free, made for Android 7.0+."
+            "• Smart AI Floor Planner 1.1.0 — 100% free, made for Android 7.0+."
         )
     )
 )
@@ -234,7 +278,7 @@ fun HelpSheetContent() {
             item {
                 SelectionContainer {
                     Text(
-                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner 1.0.0",
+                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner 1.1.0",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)

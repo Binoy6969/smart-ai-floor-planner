@@ -6,6 +6,8 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.CatalogItem
+import com.smartaifloorplanner.app.data.Estimate
+import com.smartaifloorplanner.app.data.Finishes
 import com.smartaifloorplanner.app.data.Furnish
 import com.smartaifloorplanner.app.data.Opening
 import com.smartaifloorplanner.app.data.Partition
@@ -184,6 +186,8 @@ class Assistant(private val context: Context) {
             "• \"Flip the doors outward\"\n" +
             "• \"Add a partition wall\" or \"Add a label Living area\"\n" +
             "• \"Add a floor\" or \"Add stairs to the corridor\"\n" +
+            "• \"Add a roof for 3D\" or \"Remove the roof\"\n" +
+            "• \"Estimate my project cost\" — free BOQ estimate\n" +
             "• \"What's in my project?\"\n" +
             "You can also enable a cloud AI model in Settings (optional, uses your own key)."
     }
@@ -202,10 +206,44 @@ class Assistant(private val context: Context) {
         if (Regex("^(hi|hello|hey|yo|help|what can you do|how do you work)\\b").containsMatchIn(t)) {
             return AssistantReply(
                 "Hi! I'm your free Smart AI Floor Planner assistant. I can design rooms, add furniture, doors, windows, " +
-                    "stairs and corridors, flip door swings, add partition walls, labels and floors, change colors, resize rooms and answer questions. " +
-                    "Try: \"Design my bedroom\", \"Add a corridor\", \"Flip the doors outward\" or \"Add a partition wall\".",
+                    "stairs and corridors, flip door swings, add partition walls, labels and floors, change colors, resize rooms, " +
+                    "add or remove a gabled 3D roof, estimate project cost and answer questions. " +
+                    "Try: \"Design my bedroom\", \"Add a corridor\", \"Flip the doors outward\" or \"Estimate my project cost\".",
                 project
             )
+        }
+
+        // Gabled roof for 3D
+        if (Regex("\\broof\\b|\\brooftop\\b").containsMatchIn(t)) {
+            val off = Regex("\\b(off|remove|delete|hide|disable|without|no|stop)\\b").containsMatchIn(t)
+            val on = Regex("\\b(on|add|enable|show|put|create|build|with|give|turn on|need|want)\\b").containsMatchIn(t)
+            if (on || off) {
+                val p = project.copy(roofEnabled = !off, updatedAt = System.currentTimeMillis())
+                return AssistantReply(
+                    if (!off) "🏠 Added a gabled roof over the top floor. Switch to 3D to see it — and try 🔄 Tour for an auto-rotating view."
+                    else "Removed the roof from the 3D view.",
+                    p
+                )
+            }
+        }
+
+        // Cost / BOQ question
+        if (Regex("\\b(cost|costs|budget|estimate|estimation|boq|quotation|quote|price|prices|pricing|expensive|spend|afford)\\b").containsMatchIn(t) ||
+            Regex("\\bhow much\\b").containsMatchIn(t)
+        ) {
+            if (project.rooms.isEmpty() && project.items.isEmpty()) {
+                return AssistantReply(
+                    "Your project is empty — add rooms and furniture first and I'll estimate the cost. Open ⋮ → 💰 Cost estimate (BOQ) any time for the full breakdown.",
+                    project
+                )
+            }
+            if (Regex("\\b(cost|costs|budget|estimate|estimation|boq|quotation|quote|price|prices|pricing|expensive|spend|afford|how much)\\b").containsMatchIn(t) &&
+                (Regex("\\b(remove|delete|clear|drop|lower|reduce|cut)\\b").containsMatchIn(t) && !t.contains("how much") && !t.contains("what"))
+            ) {
+                // e.g. "remove the sofa to reduce cost" — let the normal edit commands handle it
+            } else {
+                return AssistantReply(Estimate.summary(project), project)
+            }
         }
 
         // Clear
@@ -477,6 +515,10 @@ class Assistant(private val context: Context) {
         if (t.contains("floor")) {
             val color = colorNameArgb(t)
             val material = when {
+                t.contains("herringbone") || t.contains("chevron") -> "Herringbone"
+                t.contains("marble") -> "Marble"
+                t.contains("terrazzo") -> "Terrazzo"
+                t.contains("checker") || t.contains("chequer") -> "Checker"
                 t.contains("wood") || t.contains("wooden") || t.contains("oak") || t.contains("parquet") -> "Wood"
                 t.contains("tile") || t.contains("tiles") -> "Tile"
                 t.contains("carpet") -> "Carpet"
@@ -486,22 +528,17 @@ class Assistant(private val context: Context) {
             if (color != null || material != null) {
                 val room = pickRoom(project, t)
                 val apply: (Room) -> Room = { r ->
-                    val newColor = color ?: when (material) {
-                        "Tile" -> 0xFFCFD8DC.toInt()
-                        "Carpet" -> 0xFFB0BEC5.toInt()
-                        "Concrete" -> 0xFF9E9E9E.toInt()
-                        else -> 0xFFD7B899.toInt()
-                    }
+                    val newColor = color ?: (if (material != null) Finishes.defaultColor(material) else r.floorColor)
                     r.copy(floorType = material ?: r.floorType, floorColor = newColor)
                 }
                 val proj = if (room == null || saysAll(t)) project.copy(rooms = project.rooms.map(apply), updatedAt = System.currentTimeMillis())
                 else project.copy(rooms = project.rooms.map { if (it.id == room.id) apply(it) else it }, updatedAt = System.currentTimeMillis())
                 val desc = buildString {
-                    if (material != null) append("${material.lowercase()} ")
+                    if (material != null) append("${Finishes.label(material).lowercase()} ")
                     if (color != null) append(colorWord(t))
                     append(" floor")
                 }
-                return AssistantReply("Updated the floor to $desc.", proj)
+                return AssistantReply("Updated the floor to $desc. The pattern draws in 2D and PNG exports too.", proj)
             }
         }
 
@@ -602,6 +639,10 @@ class Assistant(private val context: Context) {
         t.contains("bath") || t.contains("toilet") || t.contains("wc") -> "bathroom"
         t.contains("office") || t.contains("study") -> "office"
         Regex("\\b(corridor|hallway|hall|passage|entry)\\b").containsMatchIn(t) -> "corridor"
+        t.contains("kids") || t.contains("nursery") || t.contains("child") -> "kids"
+        t.contains("dining") -> "dining"
+        t.contains("terrace") || t.contains("balcony") || t.contains("garden") || t.contains("patio") -> "terrace"
+        t.contains("dressing") || t.contains("closet") || t.contains("wardrobe") -> "dressing"
         t.contains("studio") || t.contains("apartment") -> "studio"
         else -> null
     }
@@ -619,6 +660,10 @@ class Assistant(private val context: Context) {
         "bathroom" -> "bathroom"
         "office" -> "office"
         "corridor" -> "corridor"
+        "kids" -> "kids room"
+        "dining" -> "dining room"
+        "terrace" -> "terrace"
+        "dressing" -> "dressing room"
         else -> "studio"
     }
 
@@ -629,6 +674,10 @@ class Assistant(private val context: Context) {
         "bathroom" -> "Bathroom"
         "office" -> "Office"
         "corridor" -> if (t.contains("hall")) "Hallway" else "Corridor"
+        "kids" -> "Kids Room"
+        "dining" -> "Dining Room"
+        "terrace" -> "Terrace"
+        "dressing" -> "Dressing Room"
         "studio" -> "Studio"
         "room" -> "Room"
         else -> "Room"
@@ -698,14 +747,14 @@ class Assistant(private val context: Context) {
 
     private fun removeRoomPhrase(t: String): String {
         var s = t
-        val styles = listOf("living room", "bedroom", "bed room", "kitchen", "bathroom", "corridor", "hallway", "office", "studio", "room")
+        val styles = listOf("living room", "bedroom", "bed room", "kitchen", "bathroom", "corridor", "hallway", "office", "studio", "kids room", "dining room", "dressing room", "terrace", "balcony", "nursery", "room")
         styles.forEach { s = s.replace(Regex("\\b(to|in|into|inside|of) (the |my )?$it\\b"), " ") }
         return s
     }
 
     private fun stripRoomWords(t: String): String {
         var s = t
-        listOf("living room", "bedroom", "bed room", "kitchen", "bathroom", "corridor", "hallway", "office", "studio", "room").forEach {
+        listOf("living room", "bedroom", "bed room", "kitchen", "bathroom", "corridor", "hallway", "office", "studio", "kids room", "dining room", "dressing room", "terrace", "balcony", "nursery", "room").forEach {
             s = s.replace(it, " ")
         }
         return s
@@ -792,7 +841,7 @@ class Assistant(private val context: Context) {
                 "Be concise and friendly (max 3 short sentences). " +
                 "Current project: ${project.name}. Rooms: ${projectSummary(project)}. " +
                 "You can control the app by adding ONE final line starting with 'CMD: ' with commands separated by ' | '. " +
-                "Commands: add <item> to <room> (item may be a door/window/stairs/structure); remove <item>; design <room>; add room <name> (bedroom, living room, kitchen, bathroom, office, corridor); add floor; flip doors outward|inward; flip door hinge; add partition wall; add label <text>; walls <color>; floor <color|wood|tile|carpet>; resize <room> <W>x<H> m; rotate <item>; clear items; clear all. " +
+                "Commands: add <item> to <room> (item may be a door/window/stairs/structure/outdoor item); remove <item>; design <room>; add room <name> (bedroom, living room, kitchen, bathroom, office, corridor); add floor; flip doors outward|inward; flip door hinge; add partition wall; add label <text>; walls <color>; floor <color|wood|tile|carpet|marble|terrazzo|herringbone>; resize <room> <W>x<H> m; rotate <item>; roof on|off; clear items; clear all. " +
                 "Only add a CMD line when the user asks for an edit. " +
                 "Catalog items: $catalogList."
             val messages = JSONArray()

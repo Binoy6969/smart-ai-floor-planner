@@ -4,7 +4,7 @@
 No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and every export are 100% free.
 
 - **Package:** `com.smartaifloorplanner.app`
-- **Version:** 1.0.0 (versionCode 1) · Android 7.0+ (API 24)
+- **Version:** 1.1.0 (versionCode 2) · Android 7.0+ (API 24)
 - **Tech:** Kotlin + Jetpack Compose, single module, no third-party UI or analytics libraries
 - **Download:** [Releases](../../releases) — APK + AAB
 - **Privacy policy:** https://binoy6969.github.io/Binoy6969/
@@ -15,13 +15,18 @@ No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and ever
 - **2D floor plan editor** — draw rooms, drag resize handles, snap to 5 cm, pan/zoom, undo/redo (80 steps)
 - **Doors, windows & passageways** — place on any wall, slide, resize, flip swing, switch hinge side
 - **CAD partition walls** — draw interior walls with 15° angle snap, edit thickness/height/colour
-- **Furniture catalog** — 64 original free items (furniture, stairs, columns, railing, elevator, fireplace…) with resize, rotate, recolour, copy
+- **Furniture catalog** — 111 original free items across 14 categories (seating, tables, storage, beds, kitchen, appliances, bath, kids, office, lighting, decor, outdoor, openings, structure) with resize, rotate, recolour and copy
+- **Floor finishes & colours** — 8 procedural floor finishes (wood, herringbone, tile, marble, terrazzo, concrete, carpet, checkerboard) drawn in 2D and PNG exports, with an original HSV colour picker (hue/saturation/brightness + quick shades) for rooms, furniture, openings, partitions and labels
+- **Adjoining-room quick attach** — add a matching room on any side of a selected room with connecting doorways cut into both shared walls
+- **Trace image underlay** — place a photo/scan/sketch floor plan under the canvas on any floor with opacity, size and position sliders, center and fit-to-rooms
+- **Cost estimate (BOQ)** — free offline bill of quantities with indicative rates for finishes, wall paint, partitions, openings and furniture; export PNG, multi-page PDF or share
+- **Project JSON import** — import any exported project file as a new project from the Home screen
 - **Labels & measuring** — text labels, ruler/measure tool, live dimensions on rooms, openings and walls
 - **Multi-floor plans** — add, switch, duplicate and delete floors, storey height for 3D
-- **Templates & gallery** — quick-start templates and 6 ready-made designs (Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café)
-- **3D view** — orbit, zoom and free 3D PNG render
-- **Exports (all free)** — PDF of all floors, 2D plan PNGs, 3D render PNG, OBJ 3D model, CSV, project JSON
-- **AI assistant** — built-in offline command engine with natural-language plan editing; optional user-supplied OpenAI-compatible cloud model (OpenAI, OpenRouter, Groq, Ollama, custom endpoint) with the API key encrypted via Android Keystore
+- **Templates & gallery** — 10 quick-start templates and 11 ready-made designs (Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café, L-Shaped 2BHK, Terrace Villa, Yoga Studio, Boutique Hotel Suite, Startup Studio Office)
+- **3D view** — orbit, zoom, optional gabled roof over the top floor, auto-rotating 360° tour and free 3D PNG render
+- **Exports (all free)** — PDF of all floors, 2D plan PNGs with floor patterns, 3D render PNG, OBJ 3D model, CSV, project JSON, cost-estimate PNG/PDF
+- **AI assistant** — built-in offline command engine with natural-language plan editing (including roof on/off, floor finishes and cost estimates); optional user-supplied OpenAI-compatible cloud model (OpenAI, OpenRouter, Groq, Ollama, custom endpoint) with the API key encrypted via Android Keystore
 - **In-app Help & Guide** — step-by-step manual for every tool, AI commands and cloud setup
 
 ## Privacy

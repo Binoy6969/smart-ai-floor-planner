@@ -3,7 +3,7 @@
 ## App identity
 - **App name:** Smart AI Floor Planner (22 characters — fits Play/Indus 30-char title limit)
 - **Package:** com.smartaifloorplanner.app
-- **Version:** 1.0.0 (versionCode 1)
+- **Version:** 1.1.0 (versionCode 2)
 - **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
 - **Price:** Free
 - **Contains ads:** No
@@ -19,15 +19,19 @@
 Design AI floor plans, 3D rooms, doors, windows, PDF export — 100% free.
 
 ## Full description
-Smart AI Floor Planner is a free, offline-first home and floor plan design app. Draw rooms, resize walls, place doors and windows, furnish every room from a huge catalog, view your home in 3D, and export PDF/PNG/OBJ/CSV plans — with no ads, no subscriptions and no paywalls.
+Smart AI Floor Planner is a free, offline-first home and floor plan design app. Draw rooms, resize walls, place doors and windows, furnish every room from a 111-item catalog, pick from 8 procedural floor finishes, add a gabled roof and view your home in 3D, estimate project cost with a built-in BOQ, and export PDF/PNG/OBJ/CSV plans — with no ads, no subscriptions and no paywalls.
 
 **2D FLOOR PLANS**
 • Draw rooms by dragging on the plan
 • Resize any room from corner/edge handles or exact measurements
 • Move rooms together with furniture inside
 • Multi-floor support: add, duplicate and delete storeys
-• Set storey height and wall thickness/thickness in project settings
+• Set storey height and wall thickness in project settings
 • Measurement units: metres, centimetres, feet, inches
+• Attach adjoining rooms on any side — connecting doorways are cut automatically
+• Place a trace image (photo/scan/sketch) under the plan with opacity, size and position controls
+• Custom HSV colour picker for walls, floors, furniture, openings, partitions and labels
+• 8 procedural floor finishes: wood, herringbone, tile, marble, terrazzo, concrete, carpet, checkerboard
 
 **DOORS, WINDOWS & PARTITIONS**
 • Add doors, double doors, sliding doors, windows, arches and passageways
@@ -38,8 +42,9 @@ Smart AI Floor Planner is a free, offline-first home and floor plan design app. 
 • Every room wall, partition and opening shows dimensions on the plan
 
 **FURNITURE & STRUCTURES**
-• Large catalog: living, bedroom, kitchen, bathroom, office, outdoor, decor and structure items
+• Large catalog of 111 items in 14 categories: seating, tables, storage, beds, kitchen, appliances, bath, kids, office, lighting, decor, outdoor, openings and structure
 • Structures include stairs, railing, ceiling beam, elevator, fireplace, arch and passageway
+• Extra kids-room, dining, dressing-room and terrace furnishing styles
 • All catalog items can be resized (width, depth, height) and rotated
 • Drag corner handles to resize, orange handle to rotate, or type exact values
 • Corridor, bathroom and other smart room presets with automatic furnishing
@@ -47,22 +52,25 @@ Smart AI Floor Planner is a free, offline-first home and floor plan design app. 
 **SMART AI ASSISTANT**
 • Built-in offline assistant — free and works without internet
 • Commands: design rooms, add/remove furniture, add corridors, bathrooms, floors, doors, windows, stairs, partition walls and labels
-• Flip door swings, change wall/floor colours, resize rooms
+• Flip door swings, change wall/floor colours and finishes, resize rooms
+• Roof on/off commands and instant cost-estimate questions
 • Advanced colour names (teal, navy, coral, sage, mustard, peach and more)
 • Optional cloud AI with your own key: OpenAI, OpenRouter, Groq, local Ollama or any OpenAI-compatible provider
 • Cloud AI is off by default; your API key is encrypted on-device
 
 **3D VIEW & RENDERS**
 • Real-time 3D view of all floors
-• Orbit and pinch-zoom
+• Orbit and pinch-zoom, optional gabled roof over the top floor
+• Auto-rotating 360° tour button
 • Save 3D renders as PNG for free
 
 **EXPORTS — ALL FREE**
 • Multi-page PDF plan (one A4 page per floor) saved to Downloads or shared
-• Floor plan PNG for one floor or all floors
+• Floor plan PNG for one floor or all floors (including floor-finish patterns)
 • 3D OBJ model export
 • CSV of rooms, walls, openings and items
-• Project JSON backup/share
+• Project JSON backup/share and import from the Home screen
+• Cost estimate (BOQ) as PNG, multi-page PDF or share sheet
 
 **PRIVACY**
 • No account, no ads, no analytics
@@ -82,8 +90,8 @@ Captured from the installed release build. Titles and captions for each are in
 | # | File | Title | Caption |
 |---|---|---|---|
 | 1 | `real/01_home_templates.png` | Start in seconds | Pick a template, load a ready-made gallery plan, or start blank — all free, no account needed. |
-| 2 | `real/02_catalog_64_items.png` | 64-item catalog, all free | Every sofa, table, bed, door and window is free — sized in real feet and inches. |
-| 3 | `real/03_gallery_designs.png` | 6 ready-made plans | Studio loft to two-storey duplex — load a complete plan in one tap and edit everything. |
+| 2 | `real/02_catalog_64_items.png` | 111-item catalog, all free | Every sofa, table, bed, door and window is free — sized in real feet and inches. (Screenshot from v1.0.0; v1.1.0 adds 47 more items.) |
+| 3 | `real/03_gallery_designs.png` | 11 ready-made plans | Studio loft to terrace villa — load a complete plan in one tap and edit everything. (Screenshot from v1.0.0; v1.1.0 adds 5 designs.) |
 | 4 | `real/04_ai_assistant.png` | Design by asking | "Design my living room", "Add a window to the bedroom", "Paint the walls blue" — the AI does it on the plan. |
 | 5 | `real/05_export_menu.png` | Free exports, no paywall | PDF, PNG plans, 3D render PNG, OBJ model, CSV and project JSON — no watermark, no purchase. |
 | 6 | `real/06_room_dimensions.png` | Measurements on every wall | Walls, doors and openings show live dimensions and room area — 17.06 ft × 14.44 ft, 246.3 ft². |
@@ -130,6 +138,20 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Complete Data Safety, Content Rating, Ads, Target Audience declarations.
 - [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
 - [ ] After production rollout, increment `versionCode` for every future update.
+
+## Release notes (version 1.1.0)
+Smart AI Floor Planner 1.1.0 — everything free, no ads or subscriptions:
+- Catalog expanded to 111 original items across 14 categories
+- 10 quick-start templates and 11 gallery designs (incl. L-shaped 2BHK, two-storey Terrace Villa, Yoga Studio, Boutique Hotel Suite, Startup Studio Office)
+- 8 procedural floor finishes (wood, herringbone, tile, marble, terrazzo, concrete, carpet, checkerboard) drawn in 2D and PNG exports
+- Custom HSV colour picker for rooms, furniture, openings, partitions and labels
+- Attach adjoining rooms with automatic connecting doorways
+- Trace-image underlay on any floor with opacity, size and position controls
+- 3D gabled roof and auto-rotating 360° tour
+- Offline cost estimate (BOQ) with PNG, PDF and share export
+- Project JSON import on the Home screen
+- AI commands for roof on/off, cost estimates and new floor finishes
+- 7 new Kids, Dining, Dressing, Terrace, Office, Appliance and Lighting furnishing sets
 
 ## Release notes (version 1.0.0)
 First release of Smart AI Floor Planner:

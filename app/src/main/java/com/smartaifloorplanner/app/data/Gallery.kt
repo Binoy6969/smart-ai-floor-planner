@@ -20,6 +20,9 @@ private class DesignBuilder(val name: String, val floors: Int, val floorHeight: 
     val openings = mutableListOf<Opening>()
     val partitions = mutableListOf<Partition>()
     val labels = mutableListOf<PlanLabel>()
+    private var roof = false
+
+    fun withRoof() { roof = true }
 
     fun room(
         roomName: String,
@@ -54,6 +57,15 @@ private class DesignBuilder(val name: String, val floors: Int, val floorHeight: 
         Furnish.makeItem(catalogId, x, y, rotation.toFloat(), colorIndex)?.let { items.add(it.copy(floor = floor)) }
     }
 
+    fun itemSized(
+        catalogId: String, x: Float, y: Float, w: Float, d: Float, h: Float? = null,
+        rotation: Number = 0f, colorIndex: Int = 0, floor: Int = 0
+    ) {
+        Furnish.makeItem(catalogId, x, y, rotation.toFloat(), colorIndex)?.let {
+            items.add(it.copy(x = x, y = y, w = w, d = d, h = h ?: it.h, floor = floor))
+        }
+    }
+
     fun label(text: String, x: Float, y: Float, floor: Int = 0) {
         labels.add(PlanLabel(floor = floor, x = x, y = y, text = text))
     }
@@ -75,7 +87,8 @@ private class DesignBuilder(val name: String, val floors: Int, val floorHeight: 
         partitions = partitions,
         labels = labels,
         updatedAt = System.currentTimeMillis(),
-        template = "gallery"
+        template = "gallery",
+        roofEnabled = roof
     )
 }
 
@@ -212,6 +225,145 @@ object Gallery {
                 item("floor_lamp", 940f, 560f)
                 label("☕ Café Hall · order at the counter", 30f, 40f)
                 label("Terrace", 680f, 500f)
+            }.build()
+        },
+
+        GalleryDesign("lshape_2bhk", "L-Shaped 2BHK", "Living, kitchen, bath, bedroom & study hall", "📐", 1, 5, 64.0f) {
+            DesignBuilder("Gallery · L-Shaped 2BHK", 1).apply {
+                room("Living Room", 0f, 0f, 460f, 420f, style = "living", floorColor = OAK)
+                room("Kitchen", 460f, 0f, 320f, 260f, style = "kitchen", floorType = "Tile", floorColor = TILE)
+                room("Bathroom", 460f, 260f, 320f, 160f, style = "bathroom", floorType = "Tile", floorColor = BATH, wallColor = 0xFFB3E5FC.toInt())
+                room("Master Bedroom", 0f, 420f, 460f, 400f, style = "bedroom", floorColor = WOOD)
+                room("Study Hall", 460f, 420f, 320f, 400f, style = "studio", floorColor = OAK, furnish = false)
+                item("coat_rack", 505f, 458f, 0)
+                item("console_table", 488f, 560f, 90, 1)
+                item("mirror", 474f, 560f, 90)
+                item("shoe_rack", 600f, 790f, 180)
+                item("bookshelf", 742f, 640f, 270, 2)
+                item("plant", 735f, 462f, 0, 0)
+                label("Study & entry hall", 480f, 444f)
+                label("F1 · L-shaped 2BHK · 5 rooms", 20f, -26f)
+            }.build()
+        },
+
+        GalleryDesign("terrace_villa", "Terrace Villa", "Two-floor villa with pool deck, roof & 10 rooms", "🏖️", 2, 10, 142.1f) {
+            DesignBuilder("Gallery · Terrace Villa", 2, floorHeight = 280f).apply {
+                withRoof()
+                // ---- Floor 0
+                room("Living Room", 0f, 0f, 560f, 420f, floor = 0, style = "living", floorColor = OAK)
+                room("Kitchen", 560f, 0f, 380f, 280f, floor = 0, style = "kitchen", floorType = "Tile", floorColor = TILE)
+                room("Bathroom", 560f, 280f, 380f, 140f, floor = 0, style = "bathroom", floorType = "Tile", floorColor = BATH, wallColor = 0xFFB3E5FC.toInt())
+                room("Hall", 560f, 420f, 380f, 300f, floor = 0, style = "studio", floorColor = OAK, furnish = false)
+                room("Pool Deck", 0f, 420f, 560f, 420f, floor = 0, style = "studio", floorType = "Concrete", floorColor = GREY, furnish = false)
+                item("stairs", 750f, 570f, floor = 0, rotation = 0f, colorIndex = 0)
+                item("coat_rack", 590f, 455f, floor = 0)
+                item("plant", 900f, 680f, floor = 0)
+                item("shoe_rack", 620f, 688f, 180, floor = 0)
+                itemSized("pool", 280f, 680f, 500f, 280f, 15f, colorIndex = 0, floor = 0)
+                item("lounger", 110f, 484f, 90, 0, floor = 0)
+                item("lounger", 310f, 484f, 90, 1, floor = 0)
+                item("parasol", 470f, 478f, 0, 0, floor = 0)
+                item("planter_box", 150f, 452f, 0, 0, floor = 0)
+                item("plant", 36f, 816f, 0, 0, floor = 0)
+                item("plant", 526f, 816f, 0, 0, floor = 0)
+                label("🏊 Pool deck", 30f, 446f, floor = 0)
+                label("F1 · Living, kitchen, pool deck & stairs", 20f, -26f, floor = 0)
+
+                // ---- Floor 1
+                room("Master Bedroom", 0f, 0f, 560f, 420f, floor = 1, style = "bedroom", floorColor = WOOD)
+                room("Master Bath", 560f, 0f, 380f, 180f, floor = 1, style = "bathroom", floorType = "Tile", floorColor = BATH, wallColor = 0xFFB3E5FC.toInt())
+                room("Kids Room", 560f, 180f, 380f, 240f, floor = 1, style = "kids", floorColor = 0xFFE1D5C4.toInt())
+                room("Study", 0f, 420f, 560f, 300f, floor = 1, style = "office", floorColor = SAGE)
+                room("Landing", 560f, 420f, 380f, 300f, floor = 1, style = "studio", floorColor = OAK, furnish = false)
+                item("stairs", 750f, 570f, floor = 1, rotation = 0f, colorIndex = 2)
+                item("plant", 900f, 466f, floor = 1)
+                item("bookshelf", 579f, 560f, 90, 0, floor = 1)
+                item("armchair", 660f, 674f, 0, 2, floor = 1)
+                item("floor_lamp", 900f, 682f, 0, 0, floor = 1)
+                label("F2 · Bedrooms, study & landing", 20f, -26f, floor = 1)
+            }.build()
+        },
+
+        GalleryDesign("yoga_studio", "Yoga & Wellness Studio", "Yoga hall, changing room & reception lounge", "🧘", 1, 3, 37.7f) {
+            DesignBuilder("Gallery · Yoga Studio", 1).apply {
+                room("Studio Hall", 0f, 0f, 600f, 460f, style = "studio", floorColor = OAK, furnish = false)
+                room("Changing Room", 600f, 0f, 220f, 220f, style = "dressing", floorType = "Tile", floorColor = 0xFFE8D5C4.toInt())
+                room("Reception Lounge", 600f, 220f, 220f, 240f, style = "studio", floorColor = WOOD, furnish = false)
+                // yoga mats
+                listOf(110f, 190f, 270f, 350f, 430f).forEachIndexed { i, mx ->
+                    itemSized("rug", mx, 220f, 180f, 60f, 2f, rotation = 90f, colorIndex = i % 4)
+                }
+                item("mirror", 14f, 140f, 90)
+                item("mirror", 14f, 230f, 90)
+                item("mirror", 14f, 320f, 90)
+                item("bench", 300f, 428f, 0, 0)
+                item("speaker", 584f, 70f, 270, 0)
+                item("plant", 44f, 46f, 0, 0)
+                item("plant", 556f, 46f, 0, 1)
+                item("plant", 44f, 418f, 0, 0)
+                item("plant", 556f, 418f, 0, 1)
+                label("🧘 Yoga Hall", 150f, 60f)
+                // reception lounge
+                item("sofa", 710f, 400f, 0, 2)
+                item("console_table", 618f, 280f, 90, 0)
+                item("plant", 800f, 446f, 0, 0)
+                item("floor_lamp", 800f, 250f, 0, 0)
+                label("Reception", 640f, 250f)
+                label("F1 · Yoga studio", 20f, -26f)
+            }.build()
+        },
+
+        GalleryDesign("hotel_suite", "Boutique Hotel Suite", "Bedroom, lounge, bath, dressing room & balcony", "🛎️", 1, 5, 50.9f) {
+            DesignBuilder("Gallery · Boutique Hotel Suite", 1).apply {
+                room("Bedroom", 0f, 0f, 480f, 420f, style = "bedroom", floorColor = WOOD)
+                room("Lounge", 480f, 0f, 360f, 300f, style = "living", floorColor = OAK)
+                room("Bath", 480f, 300f, 360f, 180f, style = "bathroom", floorType = "Tile", floorColor = BATH)
+                room("Dressing", 0f, 420f, 260f, 160f, style = "studio", floorColor = OAK, furnish = false)
+                room("Balcony", 260f, 420f, 580f, 160f, style = "studio", floorType = "Concrete", floorColor = GREY, furnish = false)
+                item("wardrobe", 110f, 456f, 0, 0)
+                item("dresser", 232f, 492f, 90, 0)
+                item("mirror", 252f, 492f, 90)
+                item("bench", 100f, 548f, 180, 0)
+                item("patio_table", 430f, 500f, 0, 0)
+                item("dining_chair", 430f, 450f, 0, 1)
+                item("dining_chair", 430f, 550f, 180, 1)
+                item("plant", 808f, 446f, 0, 0)
+                item("plant", 288f, 556f, 0, 0)
+                item("floor_lamp", 790f, 552f, 0, 0)
+                label("Balcony", 280f, 442f)
+                label("F1 · Boutique suite · 5 rooms", 20f, -26f)
+            }.build()
+        },
+
+        GalleryDesign("startup_office", "Startup Studio Office", "Open office, meeting room, pantry, reception & WC", "🚀", 1, 5, 69.2f) {
+            DesignBuilder("Gallery · Startup Studio Office", 1).apply {
+                room("Open Office", 0f, 0f, 640f, 460f, style = "office", floorColor = 0xFFE6E0D6.toInt())
+                room("Meeting Room", 640f, 0f, 380f, 320f, style = "office", floorColor = OAK)
+                room("Kitchenette", 640f, 320f, 380f, 220f, style = "kitchen", floorType = "Tile", floorColor = TILE, furnish = false)
+                room("Reception", 0f, 460f, 440f, 300f, style = "studio", floorColor = OAK, furnish = false)
+                room("Bathroom", 440f, 460f, 200f, 300f, style = "bathroom", floorType = "Tile", floorColor = BATH, wallColor = 0xFFB3E5FC.toInt())
+                item("whiteboard", 830f, 16f, 0, 0)
+                item("plant", 30f, 32f, 0, 0)
+                item("plant", 610f, 430f, 0, 1)
+                item("wall_clock", 320f, 14f, 0, 0)
+                // pantry
+                item("fridge", 982f, 358f, 0, 0)
+                item("kitchen_counter", 800f, 356f, 0, 0)
+                item("coffee_machine", 680f, 350f, 0, 0)
+                item("microwave", 740f, 352f, 0, 1)
+                itemSized("breakfast_bar", 840f, 510f, 160f, 45f, 100f, rotation = 0f, colorIndex = 0)
+                item("stool", 790f, 478f, 0, 0)
+                item("stool", 880f, 478f, 0, 0)
+                // reception
+                item("rug", 120f, 590f, 0, 0)
+                item("sofa", 120f, 520f, 0, 2)
+                item("coffee_table", 120f, 620f, 0, 0)
+                itemSized("console_table", 404f, 600f, 110f, 35f, 80f, rotation = 90f, colorIndex = 0)
+                item("floor_lamp", 220f, 486f, 0, 0)
+                item("plant", 30f, 722f, 0, 0)
+                item("plant", 410f, 722f, 0, 1)
+                label("Reception", 310f, 478f)
+                label("F1 · Startup studio office · 5 rooms", 20f, -26f)
             }.build()
         }
     )

@@ -85,6 +85,22 @@ object Furnish {
                 add("door", 3, room.h * 0.5f)
                 add("door", 1, room.h * 0.5f)
             }
+            "kids" -> {
+                add("window", 0, room.w * 0.5f)
+                add("door", 2, room.w * 0.72f)
+            }
+            "dining" -> {
+                add("window_wide", 0, room.w * 0.5f)
+                add("door", 2, room.w * 0.24f)
+            }
+            "dressing" -> {
+                add("window_small", 0, room.w * 0.5f)
+                add("door", 2, room.w * 0.5f)
+            }
+            "terrace" -> {
+                add("window_wide", 0, room.w * 0.5f)
+                add("door_glass_slide", 2, room.w * 0.5f)
+            }
             else -> {
                 add("window_wide", 0, room.w * 0.62f)
                 add("door", 2, room.w * 0.78f)
@@ -185,6 +201,54 @@ object Furnish {
                 add("plant", w - 45f, h - 45f)
                 add("painting", w * 0.35f, 8f)
             }
+            "kids" -> {
+                add("crib", w * 0.30f, 25f + 38f, colorIndex = 0)
+                add("nightstand", w * 0.30f + 95f, 25f + 24f)
+                add("changing_table", w - 52f, 25f + 30f, rotation = 90f)
+                add("wardrobe", w - 32f, h * 0.62f, rotation = 90f)
+                add("toy_chest", 25f + 48f, h - 45f, colorIndex = 0)
+                add("kids_desk", w * 0.58f, h - 50f, rotation = 180f)
+                add("rug", w * 0.50f, h * 0.55f, colorIndex = 1)
+                add("cushion", w * 0.50f, h * 0.55f, colorIndex = 0)
+                add("plant", w - 42f, h - 42f)
+            }
+            "dining" -> {
+                add("dining_table", w / 2f, h * 0.50f, colorIndex = 0)
+                add("dining_chair", w / 2f - 110f, h * 0.50f, rotation = 90f)
+                add("dining_chair", w / 2f + 110f, h * 0.50f, rotation = 270f)
+                add("dining_chair", w / 2f, h * 0.50f - 75f, rotation = 0f)
+                add("dining_chair", w / 2f, h * 0.50f + 75f, rotation = 180f)
+                add("console_table", 22f, h * 0.32f, rotation = 90f, colorIndex = 0)
+                add("chandelier", w / 2f, h * 0.50f, colorIndex = 0)
+                add("plant", w - 42f, 45f)
+                add("plant", w - 42f, h - 45f)
+                add("painting", w * 0.30f, 8f)
+            }
+            "dressing" -> {
+                add("wardrobe", w * 0.36f, 25f + 30f, colorIndex = 0)
+                add("dresser", w - 50f, h * 0.36f, rotation = 90f)
+                add("vanity", w - 48f, h * 0.74f, rotation = 90f)
+                add("mirror", w - 8f, h * 0.74f, rotation = 90f)
+                add("bench", w * 0.42f, h - 28f, rotation = 180f)
+                add("shoe_rack", 45f, h * 0.74f, rotation = 90f)
+                add("rug", w * 0.5f, h * 0.56f, colorIndex = 0)
+                add("plant", w - 42f, h - 42f)
+            }
+            "terrace" -> {
+                add("patio_table", w * 0.42f, h * 0.50f, colorIndex = 0)
+                add("dining_chair", w * 0.42f, h * 0.50f - 75f, colorIndex = 1)
+                add("dining_chair", w * 0.42f, h * 0.50f + 75f, rotation = 180f, colorIndex = 1)
+                add("parasol", w * 0.42f, h * 0.50f, colorIndex = 0)
+                add("lounger", w * 0.14f, h * 0.68f, colorIndex = 0)
+                add("lounger", w * 0.14f + 85f, h * 0.68f, colorIndex = 1)
+                add("planter_box", w * 0.24f, 26f, colorIndex = 0)
+                add("planter_box", w * 0.72f, 26f, colorIndex = 1)
+                add("bbq_grill", w - 62f, h * 0.36f, rotation = 270f)
+                add("garden_bench", w - 72f, h - 50f, rotation = 180f)
+                add("plant", 34f, h - 40f)
+                add("plant", w - 34f, 46f)
+                add("fire_pit", w * 0.74f, h * 0.62f)
+            }
             else -> { // studio / generic
                 add("sofa", w / 2f, 25f + 45f, colorIndex = 0)
                 add("coffee_table", w / 2f, 25f + 90f + 50f)
@@ -203,12 +267,16 @@ object Furnish {
     fun styleForName(name: String): String {
         val n = name.lowercase()
         return when {
+            n.contains("kids") || n.contains("nursery") || n.contains("baby") || n.contains("child") -> "kids"
+            n.contains("dining") -> "dining"
+            n.contains("terrace") || n.contains("balcony") || n.contains("patio") || n.contains("deck") || n.contains("garden") || n.contains("pool") -> "terrace"
+            n.contains("dressing") || n.contains("closet") || n.contains("wardrobe") -> "dressing"
             n.contains("bed") -> "bedroom"
             n.contains("living") || n.contains("lounge") || n.contains("family") -> "living"
-            n.contains("kitchen") || n.contains("dining") -> "kitchen"
+            n.contains("kitchen") -> "kitchen"
             n.contains("bath") || n.contains("toilet") || n.contains("wc") -> "bathroom"
             n.contains("office") || n.contains("study") || n.contains("work") -> "office"
-            n.contains("corridor") || n.contains("hall") || n.contains("passage") || n.contains("entry") -> "corridor"
+            n.contains("corridor") || n.contains("hall") || n.contains("passage") || n.contains("entry") || n.contains("reception") -> "corridor"
             else -> "studio"
         }
     }

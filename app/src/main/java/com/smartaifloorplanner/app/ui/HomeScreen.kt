@@ -1,5 +1,8 @@
 package com.smartaifloorplanner.app.ui
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,6 +83,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import org.json.JSONObject
 
 private val HERO_GRADIENT = listOf(Color(0xFF2F5BFF), Color(0xFF7B4DFF), Color(0xFF00B4D8))
 private val HOME_CARD_GRADIENTS = listOf(
@@ -252,6 +256,35 @@ fun HomeScreen(
     var deleteTarget by remember { mutableStateOf<Project?>(null) }
     var unit by remember { mutableStateOf(UnitPrefs.load(context)) }
 
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val imported: Project? = runCatching {
+                val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                    ?: error("Empty file")
+                val obj = JSONObject(text)
+                if (!obj.has("rooms") && !obj.has("items")) error("Not a project file")
+                Project.fromJson(obj)
+            }.getOrNull()
+            if (imported == null) {
+                Toast.makeText(
+                    context,
+                    "Could not import — choose a Smart AI Floor Planner project .json file",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                onCreate(
+                    imported.copy(
+                        id = UUID.randomUUID().toString(),
+                        name = imported.name.ifBlank { "Imported plan" },
+                        updatedAt = System.currentTimeMillis(),
+                        template = imported.template ?: "imported",
+                        tracePath = null
+                    )
+                )
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -306,7 +339,7 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.height(5.dp))
                         Text(
-                            "Multi-floor plans, movable walls, doors & windows with swing direction, CAD partition walls, labels, stairs, corridors, bathrooms, ruler, free catalog, 3D photos, PDF export and a built-in AI assistant.",
+                            "Multi-floor plans, movable walls, doors & windows with swing direction, CAD partition walls, labels, stairs, corridors, bathrooms, ruler, floor finishes, trace images, gabled roof, 3D tour, cost estimate and a built-in AI assistant — all free, original and offline-first.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.9f)
                         )
@@ -315,7 +348,7 @@ fun HomeScreen(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            listOf("✨ Free AI", "📐 CAD 2D", "🏢 Multi-floor", "🧊 3D view", "🖼️ Gallery", "🪜 Stairs", "🚪 Corridors", "🛁 Bathroom", "📄 PDF export", "📤 OBJ & CSV").forEach { tag ->
+                            listOf("✨ Free AI", "📐 CAD 2D", "🏢 Multi-floor", "🧊 3D + roof", "🧵 Trace image", "🎨 Floor finishes", "💰 Cost estimate", "🖼️ Gallery", "🪜 Stairs", "🚪 Corridors", "🛁 Bathroom", "📄 PDF export", "📤 OBJ & CSV", "📥 JSON import").forEach { tag ->
                                 Surface(shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.18f)) {
                                     Text(
                                         tag,
@@ -369,11 +402,17 @@ fun HomeScreen(
 
             item {
                 Spacer(Modifier.height(2.dp))
-                Text(
-                    "📁 My projects (${projects.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "📁 My projects (${projects.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) }) {
+                        Text("📥 Import .json")
+                    }
+                }
             }
 
             if (projects.isEmpty()) {
@@ -469,11 +508,13 @@ fun HomeScreen(
                         Text("✨ Everything included, forever free", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color(0xFF1A3C9E))
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "• ${Catalog.items.size} furniture pieces, structures, stairs, doors & windows — all unlocked\n" +
+                            "• ${Catalog.items.size} furniture pieces, structures, stairs, doors, windows & outdoor items — all unlocked\n" +
                                 "• Multi-floor plans, CAD partition walls, labels, ruler & wall/opening measurements\n" +
                                 "• ${Gallery.designs.size} ready-made gallery designs and ${ProjectStore.templateKinds.size} templates\n" +
-                                "• Unlimited 2D plans, all-floor 3D views and PNG renders\n" +
-                                "• Export PDF (all floors), PNG (one or all floors), 3D OBJ, CSV & project files\n" +
+                                "• 8 procedural floor finishes, custom HSV colours, adjoining-room quick attach and trace-image underlay\n" +
+                                "• Unlimited 2D plans, all-floor 3D views with gabled roof & auto-rotate tour, PNG renders\n" +
+                                "• Offline cost estimate (BOQ) with PNG & PDF exports\n" +
+                                "• Export PDF (all floors), PNG (one or all floors), 3D OBJ, CSV & project JSON — import JSON on Home\n" +
                                 "• Built-in AI assistant (offline); optional cloud model with your own key",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF33415C)

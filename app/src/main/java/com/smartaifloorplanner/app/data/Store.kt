@@ -59,7 +59,10 @@ class ProjectStore(private val context: Context) {
             TemplateInfo("Home Office", "office", "Desk, ergonomic chair and bookshelf", 380f, 340f, "Office"),
             TemplateInfo("Kitchen & Dining", "kitchen", "Appliances, counters and a dining set", 520f, 460f, "Kitchen"),
             TemplateInfo("Bathroom Retreat", "bathroom", "Bathtub, shower, vanity and laundry corner", 340f, 300f, "Bathroom"),
-            TemplateInfo("Corridor & Hall", "corridor", "Long hallway with runner rugs, console, mirror & plants", 560f, 160f, "Corridor")
+            TemplateInfo("Corridor & Hall", "corridor", "Long hallway with runner rugs, console, mirror & plants", 560f, 160f, "Corridor"),
+            TemplateInfo("Kids Room", "kids", "Crib, changing table, toy chest and study desk", 360f, 340f, "Kids Room"),
+            TemplateInfo("Dining Room", "dining", "Six-seat dining table, console, chandelier and plants", 440f, 380f, "Dining Room"),
+            TemplateInfo("Balcony Terrace", "terrace", "Patio table, loungers, parasol, planters and BBQ", 460f, 340f, "Terrace")
         )
     }
 }
@@ -80,11 +83,17 @@ fun templateProject(info: TemplateInfo): Project {
         y = 0f,
         w = info.width,
         h = info.height,
-        floorType = if (info.style == "bathroom" || info.style == "kitchen") "Tile" else "Wood",
+        floorType = when (info.style) {
+            "bathroom", "kitchen" -> "Tile"
+            "terrace" -> "Concrete"
+            else -> "Wood"
+        },
         floorColor = when (info.style) {
             "bathroom" -> 0xFFCFD8DC.toInt()
             "corridor" -> 0xFFE6D3B3.toInt()
-            "bedroom" -> 0xFFD7B899.toInt()
+            "terrace" -> 0xFF9E9E9E.toInt()
+            "kitchen" -> 0xFFCFD8DC.toInt()
+            "kids" -> 0xFFE1D5C4.toInt()
             else -> 0xFFD7B899.toInt()
         }
     )

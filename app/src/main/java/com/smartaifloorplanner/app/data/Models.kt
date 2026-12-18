@@ -205,7 +205,17 @@ data class Project(
     val floorCount: Int = 1,
     val floorHeight: Float = 280f,
     val partitions: List<Partition> = emptyList(),
-    val labels: List<PlanLabel> = emptyList()
+    val labels: List<PlanLabel> = emptyList(),
+    /** Optional reference floor-plan image (file name inside the app's filesDir) shown under the 2D plan for tracing. */
+    val tracePath: String? = null,
+    val traceFloor: Int = 0,
+    val traceX: Float = 0f,
+    val traceY: Float = 0f,
+    val traceW: Float = 600f,
+    val traceH: Float = 450f,
+    val traceOpacity: Float = 0.45f,
+    /** Draw a free gabled roof over the top floor in the 3D view. */
+    val roofEnabled: Boolean = false
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name)
@@ -220,6 +230,14 @@ data class Project(
         .put("openings", JSONArray().apply { openings.forEach { put(it.toJson()) } })
         .put("partitions", JSONArray().apply { partitions.forEach { put(it.toJson()) } })
         .put("labels", JSONArray().apply { labels.forEach { put(it.toJson()) } })
+        .put("tracePath", tracePath ?: JSONObject.NULL)
+        .put("traceFloor", traceFloor)
+        .put("traceX", traceX.toDouble())
+        .put("traceY", traceY.toDouble())
+        .put("traceW", traceW.toDouble())
+        .put("traceH", traceH.toDouble())
+        .put("traceOpacity", traceOpacity.toDouble())
+        .put("roofEnabled", roofEnabled)
 
     companion object {
         fun fromJson(o: JSONObject): Project {
@@ -258,7 +276,15 @@ data class Project(
                 floorCount = maxOf(o.optInt("floorCount", 1), maxFloor),
                 floorHeight = o.optDouble("floorHeight", 280.0).toFloat(),
                 partitions = partitions,
-                labels = labels
+                labels = labels,
+                tracePath = if (o.isNull("tracePath")) null else o.optString("tracePath").takeIf { it.isNotBlank() },
+                traceFloor = o.optInt("traceFloor", 0),
+                traceX = o.optDouble("traceX", 0.0).toFloat(),
+                traceY = o.optDouble("traceY", 0.0).toFloat(),
+                traceW = o.optDouble("traceW", 600.0).toFloat(),
+                traceH = o.optDouble("traceH", 450.0).toFloat(),
+                traceOpacity = o.optDouble("traceOpacity", 0.45).toFloat().coerceIn(0.05f, 1f),
+                roofEnabled = o.optBoolean("roofEnabled", false)
             )
         }
     }

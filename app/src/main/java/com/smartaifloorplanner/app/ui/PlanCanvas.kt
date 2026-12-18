@@ -1,5 +1,6 @@
 package com.smartaifloorplanner.app.ui
 
+import android.graphics.BitmapFactory
 import android.graphics.Paint as APaint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -24,21 +25,27 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.CatalogItem
+import com.smartaifloorplanner.app.data.Finishes
 import com.smartaifloorplanner.app.data.LengthUnit
 import com.smartaifloorplanner.app.data.Opening
 import com.smartaifloorplanner.app.data.Partition
@@ -67,7 +74,9 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import java.io.File
 
 enum class EditorMode { Select, Room, Wall, Label, Measure }
 
@@ -130,6 +139,20 @@ fun PlanCanvas(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val appContext = LocalContext.current.applicationContext
+    val traceBitmap = remember(project.tracePath) {
+        project.tracePath?.let { name ->
+            runCatching {
+                val file = File(appContext.filesDir, name)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
     fun sp(v: Float): Float = with(density) { v.sp.toPx() }
     var scale by remember { mutableFloatStateOf(1.4f) } // pixels per cm
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -706,6 +729,27 @@ fun PlanCanvas(
             gy += grid
         }
 
+        // optional tracing photo under the plan
+        if (traceBitmap != null && project.traceFloor == activeFloor) {
+            val tx = origin.x + project.traceX * pxPerCm
+            val ty = origin.y + project.traceY * pxPerCm
+            val tw = (project.traceW * pxPerCm).roundToInt().coerceAtLeast(1)
+            val th = (project.traceH * pxPerCm).roundToInt().coerceAtLeast(1)
+            drawImage(
+                image = traceBitmap,
+                dstOffset = IntOffset(tx.roundToInt(), ty.roundToInt()),
+                dstSize = IntSize(tw, th),
+                alpha = project.traceOpacity.coerceIn(0.05f, 1f),
+                filterQuality = FilterQuality.Medium
+            )
+            drawRect(
+                color = Color(0xFF3B6BFF).copy(alpha = 0.55f),
+                topLeft = Offset(tx, ty),
+                size = Size(tw.toFloat(), th.toFloat()),
+                style = Stroke(width = 1.6f * density.density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f * density.density, 6f * density.density)))
+            )
+        }
+
         // rooms on the active floor
         floorRooms.forEach { room ->
             val left = origin.x + room.x * pxPerCm
@@ -714,6 +758,7 @@ fun PlanCanvas(
             val h = room.h * pxPerCm
             val selected = room.id == selectedRoomId
             drawRect(color = Color(room.floorColor), topLeft = Offset(left, top), size = Size(w, h))
+            drawFloorFinish(room, left, top, w, h, pxPerCm, density.density)
             drawRect(
                 color = if (selected) Color(0xFF3B6BFF) else Color(0xFF37474F),
                 topLeft = Offset(left, top),
@@ -1365,4 +1410,150 @@ fun fmt(v: Float): String {
     val whole = v.toInt()
     val dec = ((v - whole) * 10).toInt().coerceIn(0, 9)
     return if (dec == 0) "$whole" else "$whole.$dec"
+}
+
+/** Procedural floor-finish pattern drawn under the room fill (2D editor). Muted lines so walls and furniture stay readable. */
+private fun DrawScope.drawFloorFinish(room: Room, left: Float, top: Float, w: Float, h: Float, pxPerCm: Float, densityScale: Float) {
+    val type = room.floorType
+    val ink = if (type == "Marble") Color(0xFF546E7A) else Color(0xFF263238)
+    val thin = 1.1f * densityScale
+    clipRect(left = left, top = top, right = left + w, bottom = top + h) {
+        when (type) {
+            "Tile", "Checker" -> {
+                val stepPx = (40f * pxPerCm).coerceAtLeast(14f * densityScale)
+                if (type == "Checker") {
+                    val shade = Color(0xFF263238).copy(alpha = 0.10f)
+                    var col = 0
+                    var x = left
+                    while (x < left + w) {
+                        var row = 0
+                        var y = top
+                        while (y < top + h) {
+                            if ((col + row) % 2 == 0) {
+                                drawRect(
+                                    color = shade,
+                                    topLeft = Offset(x, y),
+                                    size = Size(min(stepPx, left + w - x), min(stepPx, top + h - y))
+                                )
+                            }
+                            y += stepPx; row++
+                        }
+                        x += stepPx; col++
+                    }
+                }
+                val grid = ink.copy(alpha = 0.14f)
+                var x = left
+                while (x <= left + w + 0.5f) {
+                    drawLine(grid, Offset(x, top), Offset(x, top + h), thin)
+                    x += stepPx
+                }
+                var y = top
+                while (y <= top + h + 0.5f) {
+                    drawLine(grid, Offset(left, y), Offset(left + w, y), thin)
+                    y += stepPx
+                }
+            }
+            "Marble" -> {
+                val vein = Color(0xFF78909C).copy(alpha = 0.24f)
+                for (i in 0..5) {
+                    val x0 = left + w * Finishes.hash(i, 3, 5)
+                    val y0 = top + h * Finishes.hash(i, 7, 5)
+                    val dx = (Finishes.hash(i, 11, 5) - 0.5f) * w * 0.9f
+                    val dy = (Finishes.hash(i, 13, 5) - 0.5f) * h * 0.9f
+                    drawLine(vein, Offset(x0, y0), Offset(x0 + dx, y0 + dy), 2.2f * densityScale, StrokeCap.Round)
+                    val x1 = x0 + dx * 0.55f + (Finishes.hash(i, 17, 5) - 0.5f) * w * 0.25f
+                    val y1 = y0 + dy * 0.55f + (Finishes.hash(i, 19, 5) - 0.5f) * h * 0.25f
+                    drawLine(Color(0xFFB0BEC5).copy(alpha = 0.28f), Offset(x0 + dx * 0.3f, y0 + dy * 0.3f), Offset(x1, y1), 1.6f * densityScale, StrokeCap.Round)
+                }
+            }
+            "Terrazzo" -> {
+                val cols = listOf(Color(0xFF8D6E63), Color(0xFF90A4AE), Color(0xFFB0BEC5), Color(0xFFD7997A), Color(0xFF80CBC4))
+                val step = (22f * pxPerCm).coerceAtLeast(11f * densityScale)
+                var ix = 0
+                var x = left + step * 0.3f
+                while (x < left + w) {
+                    var iy = 0
+                    var y = top + step * 0.3f
+                    while (y < top + h) {
+                        val hx = Finishes.hash(ix, iy, 91)
+                        val hy = Finishes.hash(ix, iy, 37)
+                        val ci = (Finishes.hash(ix, iy, 53) * cols.size).toInt().coerceIn(0, cols.size - 1)
+                        val r = (1.4f + hx * 2.6f) * pxPerCm
+                        drawCircle(cols[ci].copy(alpha = 0.34f), r, Offset(x + (hy - 0.5f) * step * 0.7f, y + (hx - 0.5f) * step * 0.7f))
+                        y += step; iy++
+                    }
+                    x += step; ix++
+                }
+            }
+            "Carpet" -> {
+                val step = (7f * pxPerCm).coerceAtLeast(5f * densityScale)
+                val dot = Color(0xFF263238).copy(alpha = 0.11f)
+                val r = 0.9f * densityScale
+                var ix = 0
+                var x = left + step * 0.5f
+                while (x < left + w) {
+                    var iy = 0
+                    var y = top + step * 0.5f
+                    while (y < top + h) {
+                        if ((ix + iy) % 2 == 0) drawCircle(dot, r, Offset(x, y))
+                        y += step; iy++
+                    }
+                    x += step; ix++
+                }
+            }
+            "Concrete" -> {
+                val joint = Color(0xFF263238).copy(alpha = 0.15f)
+                val stepPx = (120f * pxPerCm).coerceAtLeast(40f * densityScale)
+                var x = left + stepPx
+                while (x < left + w) {
+                    drawLine(joint, Offset(x, top), Offset(x, top + h), 1.4f * densityScale); x += stepPx
+                }
+                var y = top + stepPx
+                while (y < top + h) {
+                    drawLine(joint, Offset(left, y), Offset(left + w, y), 1.4f * densityScale); y += stepPx
+                }
+                for (i in 0..3) {
+                    val cxp = left + w * Finishes.hash(i, 1, 77)
+                    val cyp = top + h * Finishes.hash(i, 2, 77)
+                    val rad = min(w, h) * (0.08f + 0.10f * Finishes.hash(i, 3, 77))
+                    drawCircle(Color(0xFF546E7A).copy(alpha = 0.07f), rad, Offset(cxp, cyp))
+                }
+            }
+            "Herringbone" -> {
+                val cell = (26f * pxPerCm).coerceAtLeast(10f * densityScale)
+                val inkH = ink.copy(alpha = 0.17f)
+                val cols = (w / cell).toInt() + 1
+                val rows = (h / cell).toInt() + 1
+                for (r in 0 until rows) for (c in 0 until cols) {
+                    val x = left + c * cell
+                    val y = top + r * cell
+                    val x2 = min(x + cell, left + w)
+                    val y2 = min(y + cell, top + h)
+                    if ((r + c) % 2 == 0) drawLine(inkH, Offset(x, y), Offset(x2, y2), 1.3f * densityScale)
+                    else drawLine(inkH, Offset(x2, y), Offset(x, y2), 1.3f * densityScale)
+                }
+            }
+            else -> { // Wood planks
+                val plank = (17f * pxPerCm).coerceAtLeast(7f * densityScale)
+                val seam = ink.copy(alpha = 0.12f)
+                var yLine = top + plank
+                while (yLine < top + h) {
+                    drawLine(seam, Offset(left, yLine), Offset(left + w, yLine), thin)
+                    yLine += plank
+                }
+                val joint = (110f * pxPerCm).coerceAtLeast(30f * densityScale)
+                var yy = top
+                var rIdx = 0
+                while (yy < top + h) {
+                    val end = min(yy + plank, top + h)
+                    var x = left + joint * (0.35f + 0.4f * Finishes.hash(rIdx, 5, 23))
+                    while (x < left + w) {
+                        drawLine(seam, Offset(x, yy), Offset(x, end), thin)
+                        x += joint
+                    }
+                    yy += plank; rIdx++
+                }
+            }
+        }
+    }
 }

@@ -153,6 +153,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
     @Volatile var yaw = 35f
     @Volatile var pitch = 50f
     @Volatile var distance = 14f
+    @Volatile var autoRotate = false
 
     private var targetX = 0f
     private var targetY = 0.8f
@@ -250,13 +251,14 @@ class SceneRenderer : GLSurfaceView.Renderer {
         currentProject?.let { project ->
             val b = project.bounds()
             val floors = project.usedFloorCount()
-            val key = if (b == null) "empty" else "${b[0]},${b[1]},${b[2]},${b[3]},${floors},${project.wallHeight},${project.floorHeight}"
+            val key = if (b == null) "empty" else "${b[0]},${b[1]},${b[2]},${b[3]},${floors},${project.wallHeight},${project.floorHeight},${project.roofEnabled}"
             if (key != fittedKey) {
                 fittedKey = key
                 if (b != null) {
                     targetX = (b[0] + b[2]) / 200f
                     targetZ = (b[1] + b[3]) / 200f
-                    val buildingH = project.wallHeight / 100f + (floors - 1) * project.floorHeight / 100f
+                    val roofExtra = if (project.roofEnabled) minOf(b[2] - b[0], b[3] - b[1]) / 100f * 0.34f else 0f
+                    val buildingH = project.wallHeight / 100f + (floors - 1) * project.floorHeight / 100f + roofExtra
                     targetY = max(1.0f, buildingH * 0.48f)
                     val span = max(b[2] - b[0], b[3] - b[1]) / 100f
                     val focus = max(span, buildingH * 1.25f)
@@ -264,6 +266,8 @@ class SceneRenderer : GLSurfaceView.Renderer {
                 }
             }
         }
+
+        if (autoRotate) yaw = (yaw + 0.55f) % 360f
 
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
@@ -482,6 +486,44 @@ class SceneRenderer : GLSurfaceView.Renderer {
                     else -> 0f
                 }
                 mb.box(cx, y0, cz, w, d, h, item.rotation, item.color)
+            }
+        }
+
+        // optional free gabled roof over the top floor
+        if (project.roofEnabled) {
+            val b = project.bounds()
+            if (b != null) {
+                val x0 = b[0] / 100f - 0.35f
+                val z0 = b[1] / 100f - 0.35f
+                val x1 = b[2] / 100f + 0.35f
+                val z1 = b[3] / 100f + 0.35f
+                val eaveY = (floors - 1) * floorH + wallH + 0.06f
+                val roofColor = 0xFFA6513F.toInt()
+                val gableColor = shade(project.rooms.lastOrNull()?.wallColor ?: 0xFFECEFF1.toInt(), 0.92f)
+                val cx = (x0 + x1) / 2f
+                val cz = (z0 + z1) / 2f
+                if ((x1 - x0) >= (z1 - z0)) {
+                    val ridgeH = (z1 - z0) * 0.32f
+                    val ridgeY = eaveY + ridgeH
+                    val inv = 1f / kotlin.math.hypot(1.0, (ridgeH / ((z1 - z0) / 2f)).toDouble()).toFloat()
+                    val nz = (ridgeH / ((z1 - z0) / 2f)) * inv
+                    mb.quad(x0, eaveY, z1, x1, eaveY, z1, x1, ridgeY, cz, x0, ridgeY, cz, 0f, inv, nz, roofColor)
+                    mb.quad(x1, eaveY, z0, x0, eaveY, z0, x0, ridgeY, cz, x1, ridgeY, cz, 0f, inv, -nz, roofColor)
+                    mb.quad(x0, eaveY, z0, x0, eaveY, z1, x0, ridgeY, cz, x0, eaveY, z0, -1f, 0f, 0f, gableColor)
+                    mb.quad(x1, eaveY, z1, x1, eaveY, z0, x1, ridgeY, cz, x1, eaveY, z1, 1f, 0f, 0f, gableColor)
+                    // ridge cap
+                    mb.box(cx, ridgeY - 0.04f, cz, x1 - x0 + 0.06f, 0.14f, 0.1f, 0f, shade(roofColor, 0.82f))
+                } else {
+                    val ridgeH = (x1 - x0) * 0.32f
+                    val ridgeY = eaveY + ridgeH
+                    val inv = 1f / kotlin.math.hypot(1.0, (ridgeH / ((x1 - x0) / 2f)).toDouble()).toFloat()
+                    val nx = (ridgeH / ((x1 - x0) / 2f)) * inv
+                    mb.quad(x1, eaveY, z0, x1, eaveY, z1, cx, ridgeY, z1, cx, ridgeY, z0, nx, inv, 0f, roofColor)
+                    mb.quad(x0, eaveY, z1, x0, eaveY, z0, cx, ridgeY, z0, cx, ridgeY, z1, -nx, inv, 0f, roofColor)
+                    mb.quad(x0, eaveY, z0, x1, eaveY, z0, cx, ridgeY, z0, x0, eaveY, z0, 0f, 0f, -1f, gableColor)
+                    mb.quad(x1, eaveY, z1, x0, eaveY, z1, cx, ridgeY, z1, x1, eaveY, z1, 0f, 0f, 1f, gableColor)
+                    mb.box(cx, ridgeY - 0.04f, cz, 0.14f, z1 - z0 + 0.06f, 0.1f, 0f, shade(roofColor, 0.82f))
+                }
             }
         }
 

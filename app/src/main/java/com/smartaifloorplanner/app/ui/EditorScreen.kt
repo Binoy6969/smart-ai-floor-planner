@@ -1,7 +1,10 @@
 package com.smartaifloorplanner.app.ui
 
+import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +49,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +58,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,7 +79,9 @@ import com.smartaifloorplanner.app.ai.AssistantMessage
 import com.smartaifloorplanner.app.ai.AssistantReply
 import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.CatalogItem
+import com.smartaifloorplanner.app.data.Estimate
 import com.smartaifloorplanner.app.data.Exporter
+import com.smartaifloorplanner.app.data.Finishes
 import com.smartaifloorplanner.app.data.FLOOR_COLORS
 import com.smartaifloorplanner.app.data.Furnish
 import com.smartaifloorplanner.app.data.usedFloorCount
@@ -104,13 +111,16 @@ import com.smartaifloorplanner.app.data.parseLenToCm
 import com.smartaifloorplanner.app.data.roomOf
 import com.smartaifloorplanner.app.gl.SceneView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.round
 
-private val FLOOR_TYPES = listOf("Wood", "Tile", "Carpet", "Concrete")
+private val FLOOR_TYPES = Finishes.floorTypes
 private val OPENING_COLORS = listOf(
     0xFF8D6E63.toInt(), 0xFFECEFF1.toInt(), 0xFF546E7A.toInt(),
     0xFF37474F.toInt(), 0xFFB3E5FC.toInt(), 0xFFFFF9C4.toInt(), 0xFF81C784.toInt(),
@@ -162,6 +172,9 @@ fun EditorScreen(
     var sceneView by remember { mutableStateOf<SceneView?>(null) }
     var unit by remember { mutableStateOf(UnitPrefs.load(context)) }
     var autoRender by remember { mutableStateOf(false) }
+    var autoRotate3D by remember { mutableStateOf(false) }
+    var traceOpen by remember { mutableStateOf(false) }
+    var estimateOpen by remember { mutableStateOf(false) }
 
     val assistant = remember { Assistant(context.applicationContext) }
 
@@ -206,6 +219,54 @@ fun EditorScreen(
     fun setUnit(u: LengthUnit) {
         unit = u
         UnitPrefs.save(context, u)
+    }
+
+    // Trace-image picker: copies the chosen picture into app-private storage (no storage permission needed).
+    val tracePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val info = withContext(Dispatchers.IO) {
+                    try {
+                        val name = "trace_${project.id.take(8)}_${System.currentTimeMillis()}.img"
+                        val outFile = File(context.filesDir, name)
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            outFile.outputStream().use { input.copyTo(it) }
+                        } ?: return@withContext null
+                        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(outFile.absolutePath, opts)
+                        if (opts.outWidth <= 0 || opts.outHeight <= 0) {
+                            outFile.delete()
+                            null
+                        } else Pair(name, opts.outWidth to opts.outHeight)
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                if (info == null) {
+                    toast("⚠️ Could not read that image — try a JPG or PNG")
+                } else {
+                    val (name, dims) = info
+                    val wcm = 600f
+                    val hcm = (wcm * dims.second / dims.first).coerceIn(100f, 3000f)
+                    val onFloor = project.rooms.filter { it.floor == activeFloor }
+                    val cx = if (onFloor.isEmpty()) 300f else onFloor.map { it.cx }.average().toFloat()
+                    val cy = if (onFloor.isEmpty()) 225f else onFloor.map { it.cy }.average().toFloat()
+                    val old = project.tracePath
+                    if (old != null) {
+                        withContext(Dispatchers.IO) { runCatching { File(context.filesDir, old).delete() } }
+                    }
+                    commit(
+                        project.copy(
+                            tracePath = name, traceFloor = activeFloor,
+                            traceX = cx - wcm / 2f, traceY = cy - hcm / 2f,
+                            traceW = wcm, traceH = hcm, traceOpacity = 0.45f
+                        )
+                    )
+                    traceOpen = true
+                    toast("🧵 Trace image added under Floor ${activeFloor + 1} — adjust opacity, size & position")
+                }
+            }
+        }
     }
 
     LaunchedEffect(project) {
@@ -352,6 +413,45 @@ fun EditorScreen(
         }
         commit(p)
         toast("✨ Furnished ${room.name} with ${added.size} pieces")
+    }
+
+    /** Attaches a new adjoining room on one side and connects both rooms with doors. side: 0=right, 1=left, 2=below, 3=above. */
+    fun attachRoom(room: Room, side: Int) {
+        val newW = room.w
+        val newH = room.h
+        val (nx, ny) = when (side) {
+            0 -> room.x + room.w to room.y
+            1 -> room.x - newW to room.y
+            2 -> room.x to room.y + room.h
+            else -> room.x to room.y - newH
+        }
+        var idx = project.rooms.size + 1
+        while (project.rooms.any { it.name == "Room $idx" }) idx++
+        val oldWall = when (side) { 0 -> 1; 1 -> 3; 2 -> 2; else -> 0 }
+        val newWall = when (side) { 0 -> 3; 1 -> 1; 2 -> 0; else -> 2 }
+        val attached = Room(
+            name = "Room $idx", x = nx, y = ny, w = newW, h = newH,
+            wallColor = room.wallColor, floorColor = room.floorColor,
+            floorType = room.floorType, floor = room.floor
+        )
+        val doorOld = Furnish.makeOpening(room, "door", oldWall, room.wallLength(oldWall) / 2f)
+        val doorNew = Furnish.makeOpening(attached, "door", newWall, attached.wallLength(newWall) / 2f)
+        val connectors = listOfNotNull(doorOld, doorNew)
+        commit(
+            project.copy(
+                rooms = project.rooms + attached,
+                openings = project.openings + connectors,
+                floorCount = maxOf(project.floorCount, room.floor + 1)
+            )
+        )
+        selectedRoomId = attached.id
+        selectedItemId = null
+        selectedOpeningId = null
+        selectedPartitionId = null
+        selectedLabelId = null
+        mode = EditorMode.Select
+        fitTick++
+        toast("🔗 Attached ${attached.name} — doorway added between ${room.name} and ${attached.name}")
     }
 
     // ---------------------------------------------------------------- floors
@@ -605,6 +705,27 @@ fun EditorScreen(
                         }
                         Exporter.shareFile(context, file, "application/pdf", "Share floor plan PDF")
                     }
+                    "estimate_png" -> {
+                        val bmp = withContext(Dispatchers.Default) { Estimate.bitmap(project) }
+                        val path = withContext(Dispatchers.IO) {
+                            Exporter.saveBitmapToPictures(context, bmp, project.name + "_estimate")
+                        }
+                        toast("✅ Cost estimate PNG saved for free: $path")
+                    }
+                    "estimate_pdf" -> {
+                        val path = withContext(Dispatchers.IO) {
+                            val bmp = Estimate.bitmap(project)
+                            Exporter.saveBitmapPdfToDownloads(context, bmp, project.name + "_estimate")
+                        }
+                        if (path.startsWith("Could not")) toast("⚠️ $path") else toast("✅ Cost estimate PDF saved: $path")
+                    }
+                    "estimate_share" -> {
+                        val bmp = withContext(Dispatchers.Default) { Estimate.bitmap(project) }
+                        val file = withContext(Dispatchers.IO) {
+                            Exporter.saveBitmapFile(context, bmp, safeFile(project.name) + "_estimate.png")
+                        }
+                        Exporter.shareFile(context, file, "image/png", "Share cost estimate")
+                    }
                     "clear" -> {
                         commit(
                             project.copy(
@@ -650,6 +771,18 @@ fun EditorScreen(
         if (autoRender && is3D && sceneView != null) {
             autoRender = false
             renderNow()
+        }
+    }
+
+    LaunchedEffect(is3D, sceneView, autoRotate3D) {
+        val v = sceneView
+        if (is3D && v != null) {
+            v.renderer.autoRotate = autoRotate3D
+            while (autoRotate3D && isActive) {
+                v.requestRender()
+                delay(33)
+            }
+            v.requestRender()
         }
     }
 
@@ -726,6 +859,17 @@ fun EditorScreen(
                                     val c = Catalog.find("passageway")
                                     if (c != null) addFromCatalog(c) else toast("Passageway unavailable")
                                 }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (project.tracePath != null) "🧵 Trace image settings" else "🧵 Trace image over plan") },
+                                onClick = {
+                                    menuOpen = false
+                                    if (project.tracePath != null) traceOpen = true else tracePicker.launch("image/*")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("💰 Cost estimate (BOQ)") },
+                                onClick = { menuOpen = false; estimateOpen = true }
                             )
                             DropdownMenuItem(
                                 text = { Text("⚙️ Project settings & units") },
@@ -811,7 +955,13 @@ fun EditorScreen(
                     tonalElevation = 4.dp,
                     shadowElevation = 4.dp
                 ) {
-                    TextButton(onClick = { renderNow() }) { Text("📷 Render 3D") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            autoRotate3D = !autoRotate3D
+                            toast(if (autoRotate3D) "🔄 360° auto-rotate tour on" else "Auto-rotate tour paused")
+                        }) { Text(if (autoRotate3D) "⏸ Tour" else "🔄 Tour") }
+                        TextButton(onClick = { renderNow() }) { Text("📷 Render 3D") }
+                    }
                 }
 
                 if (floorsN > 1) {
@@ -839,7 +989,7 @@ fun EditorScreen(
                     tonalElevation = 3.dp
                 ) {
                     Text(
-                        "Drag to orbit  •  Pinch to zoom  •  All floors 3D  •  Render saves a free PNG",
+                        "Drag to orbit  •  Pinch to zoom  •  🔄 Tour auto-rotates  •  All floors 3D${if (project.roofEnabled) " + roof" else ""}  •  Render saves a free PNG",
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.labelMedium
                     )
@@ -1382,6 +1532,10 @@ fun EditorScreen(
                         autoFurnish(roomNow)
                         roomEditOpen = false
                     },
+                    onAttach = { side ->
+                        attachRoom(roomNow, side)
+                        roomEditOpen = false
+                    },
                     onDuplicate = {
                         duplicateRoom(project.rooms.firstOrNull { it.id == roomNow.id } ?: roomNow)
                         roomEditOpen = false
@@ -1506,6 +1660,48 @@ fun EditorScreen(
         }
     }
 
+    if (traceOpen && project.tracePath != null) {
+        ModalBottomSheet(
+            onDismissRequest = { traceOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            TraceImageSheet(
+                project = project,
+                activeFloor = activeFloor,
+                unit = unit,
+                onApply = { updated, coalesce ->
+                    commit(updated, coalesce = coalesce)
+                },
+                onReplace = {
+                    traceOpen = false
+                    tracePicker.launch("image/*")
+                },
+                onRemove = {
+                    val old = project.tracePath
+                    if (old != null) scope.launch(Dispatchers.IO) { runCatching { File(context.filesDir, old).delete() } }
+                    commit(project.copy(tracePath = null))
+                    traceOpen = false
+                    toast("Trace image removed from the plan")
+                },
+                onClose = { traceOpen = false }
+            )
+        }
+    }
+
+    if (estimateOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { estimateOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            EstimateSheet(
+                project = project,
+                onPng = { doExport("estimate_png") },
+                onPdf = { doExport("estimate_pdf") },
+                onShare = { doExport("estimate_share") }
+            )
+        }
+    }
+
     if (confirmClear) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmClear = false },
@@ -1531,10 +1727,12 @@ fun EditorScreen(
             unit = unit,
             wallHeight = project.wallHeight,
             wallThickness = project.wallThickness,
-            onApply = { newName, newUnit, h, t ->
+            roofEnabled = project.roofEnabled,
+            onApply = { newName, newUnit, h, t, roof ->
                 setUnit(newUnit)
-                if (newName != project.name || h != project.wallHeight || t != project.wallThickness) {
-                    commit(project.copy(name = newName.ifBlank { project.name }, wallHeight = h, wallThickness = t))
+                if (newName != project.name || h != project.wallHeight || t != project.wallThickness || roof != project.roofEnabled) {
+                    commit(project.copy(name = newName.ifBlank { project.name }, wallHeight = h, wallThickness = t, roofEnabled = roof))
+                    if (roof != project.roofEnabled) toast(if (roof) "🏠 Gabled roof enabled in 3D view" else "Roof hidden in 3D view")
                 }
                 settingsOpen = false
             },
@@ -1615,7 +1813,7 @@ private fun ItemPropertyBar(
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("$emoji ${item.name}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                TextButton(onClick = onEdit) { Text("📐 Size") }
+                TextButton(onClick = onEdit) { Text("✏️ Edit") }
                 TextButton(onClick = onRotate) { Text("⟳ Rotate") }
                 TextButton(onClick = onDuplicate) { Text("⧉ Copy") }
                 TextButton(onClick = onDelete) { Text("🗑") }
@@ -1632,7 +1830,7 @@ private fun ItemPropertyBar(
             ) {
                 FilterChip(selected = false, onClick = { onScale(0.9f) }, label = { Text("− Smaller") })
                 FilterChip(selected = false, onClick = { onScale(1.1f) }, label = { Text("＋ Bigger") })
-                FilterChip(selected = false, onClick = onEdit, label = { Text("📐 Exact size") })
+                FilterChip(selected = false, onClick = onEdit, label = { Text("✏️ Size & colour") })
             }
             if (catalogItem != null && catalogItem.colors.size > 1) {
                 Row(
@@ -1661,6 +1859,8 @@ private fun ItemEditSheet(
     var depthText by remember(item.id, unit) { mutableStateOf(unitInput(item.d, unit)) }
     var heightText by remember(item.id, unit) { mutableStateOf(unitInput(item.h, unit)) }
     var rotation by remember(item.id) { mutableStateOf(((item.rotation % 360f) + 360f) % 360f) }
+    var itemColor by remember(item.id) { mutableStateOf(item.color) }
+    var showPicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -1730,6 +1930,21 @@ private fun ItemEditSheet(
             FilterChip(selected = false, onClick = { rotation = (rotation + 90f) % 360f }, label = { Text("⟳ +90°") })
         }
         Spacer(Modifier.height(8.dp))
+        Text("Colour", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            (catalogItem?.colors ?: listOf(item.color)).forEach { c ->
+                Swatch(color = c, selected = itemColor == c, onClick = { itemColor = c })
+            }
+            FilterChip(
+                selected = false,
+                onClick = { showPicker = true },
+                label = { Text("🎨 Custom ${Integer.toHexString(itemColor and 0xFFFFFF).uppercase()}") }
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         Text("Quick presets", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1771,13 +1986,21 @@ private fun ItemEditSheet(
                     } else if (w > 3000f || d > 3000f || h > 1500f) {
                         error = "Size is too large"
                     } else {
-                        onApply(item.copy(w = w, d = d, h = h, rotation = rotation))
+                        onApply(item.copy(w = w, d = d, h = h, rotation = rotation, color = itemColor))
                     }
                 },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp)
             ) { Text("Apply changes") }
         }
+    }
+    if (showPicker) {
+        ColorPickerDialog(
+            initial = itemColor,
+            title = "🎨 Custom colour for ${item.name}",
+            onPick = { itemColor = it; showPicker = false },
+            onDismiss = { showPicker = false }
+        )
     }
 }
 
@@ -2017,6 +2240,8 @@ private fun AiSheet(
         "Add a door to the kitchen",
         "Paint the walls blue",
         "Make the room 5x4",
+        "Add a roof for 3D",
+        "Estimate my project cost",
         "What's in my project?"
     )
     Column(
@@ -2109,6 +2334,7 @@ private fun RoomEditSheet(
     openingsCount: Int,
     onApply: (Room) -> Unit,
     onDesign: () -> Unit,
+    onAttach: (Int) -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -2118,6 +2344,7 @@ private fun RoomEditSheet(
     var floorType by remember { mutableStateOf(room.floorType) }
     var wallColor by remember { mutableStateOf(room.wallColor) }
     var floorColor by remember { mutableStateOf(room.floorColor) }
+    var picker by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -2181,17 +2408,17 @@ private fun RoomEditSheet(
                     selected = floorType == ft,
                     onClick = {
                         floorType = ft
-                        floorColor = when (ft) {
-                            "Tile" -> 0xFFCFD8DC.toInt()
-                            "Carpet" -> 0xFFB0BEC5.toInt()
-                            "Concrete" -> 0xFF9E9E9E.toInt()
-                            else -> 0xFFD7B899.toInt()
-                        }
+                        floorColor = Finishes.defaultColor(ft)
                     },
-                    label = { Text(ft) }
+                    label = { Text(if (ft == "Herringbone") "Herringbone" else ft) }
                 )
             }
         }
+        Text(
+            "Procedural floor finishes draw in 2D and in PNG exports — wood, herringbone, tile, marble, terrazzo, concrete, carpet & checker.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(6.dp))
         Text("Wall paint", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         Row(
@@ -2201,6 +2428,11 @@ private fun RoomEditSheet(
             WALL_COLORS.forEach { (_, c) ->
                 Swatch(color = c, selected = wallColor == c, onClick = { wallColor = c })
             }
+            FilterChip(
+                selected = picker == "wall",
+                onClick = { picker = "wall" },
+                label = { Text("🎨 Custom") }
+            )
         }
         Text("Floor color", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         Row(
@@ -2210,8 +2442,33 @@ private fun RoomEditSheet(
             FLOOR_COLORS.forEach { (_, c) ->
                 Swatch(color = c, selected = floorColor == c, onClick = { floorColor = c })
             }
+            FilterChip(
+                selected = picker == "floor",
+                onClick = { picker = "floor" },
+                label = { Text("🎨 Custom") }
+            )
         }
+        Text(
+            "Floor colour tints ${floorType.lowercase()} pattern: ${Integer.toHexString(floorColor and 0xFFFFFF).uppercase()}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.height(10.dp))
+        Text("🔗 Attach adjoining room", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Adds a matching room on that side and cuts a connecting doorway between both rooms — great for L-shaped plans.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf("Right ➡", "Left ⬅", "Below ⬇", "Above ⬆").forEachIndexed { idx, label ->
+                FilterChip(selected = false, onClick = { onAttach(idx) }, label = { Text(label) })
+            }
+        }
+        Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2253,6 +2510,17 @@ private fun RoomEditSheet(
             shape = RoundedCornerShape(14.dp)
         ) { Text("Apply changes") }
     }
+    if (picker != null) {
+        ColorPickerDialog(
+            initial = if (picker == "wall") wallColor else floorColor,
+            title = if (picker == "wall") "🎨 Custom wall paint" else "🎨 Custom floor colour",
+            onPick = { c ->
+                if (picker == "wall") wallColor = c else floorColor = c
+                picker = null
+            },
+            onDismiss = { picker = null }
+        )
+    }
 }
 
 @Composable
@@ -2271,6 +2539,7 @@ private fun OpeningEditSheet(
     var color by remember { mutableStateOf(opening.color) }
     var flip by remember { mutableStateOf(opening.flip) }
     var hingeFlip by remember { mutableStateOf(opening.hingeFlip) }
+    var showPicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val isWindow = opening.kind == "window"
     val wallLen = room.wallLength(wall)
@@ -2390,6 +2659,11 @@ private fun OpeningEditSheet(
             OPENING_COLORS.forEach { c ->
                 Swatch(color = c, selected = color == c, onClick = { color = c })
             }
+            FilterChip(
+                selected = false,
+                onClick = { showPicker = true },
+                label = { Text("🎨 Custom") }
+            )
         }
         Spacer(Modifier.height(6.dp))
         Row(
@@ -2429,6 +2703,14 @@ private fun OpeningEditSheet(
             ) { Text("Apply changes") }
         }
     }
+    if (showPicker) {
+        ColorPickerDialog(
+            initial = color,
+            title = if (isWindow) "🎨 Custom window frame colour" else "🎨 Custom door colour",
+            onPick = { color = it; showPicker = false },
+            onDismiss = { showPicker = false }
+        )
+    }
 }
 
 @Composable
@@ -2437,20 +2719,25 @@ private fun ProjectSettingsDialog(
     unit: LengthUnit,
     wallHeight: Float,
     wallThickness: Float,
-    onApply: (String, LengthUnit, Float, Float) -> Unit,
+    roofEnabled: Boolean,
+    onApply: (String, LengthUnit, Float, Float, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     var nameText by remember { mutableStateOf(name) }
     var selectedUnit by remember { mutableStateOf(unit) }
     var heightText by remember { mutableStateOf(unitInput(wallHeight, selectedUnit)) }
     var thickText by remember { mutableStateOf(unitInput(wallThickness, selectedUnit)) }
+    var roof by remember { mutableStateOf(roofEnabled) }
     var error by remember { mutableStateOf<String?>(null) }
 
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("⚙️ Project settings") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = nameText,
                     onValueChange = { nameText = it },
@@ -2499,8 +2786,19 @@ private fun ProjectSettingsDialog(
                 if (error != null) {
                     Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                 }
+                Text("3D extras", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = roof,
+                        onClick = { roof = !roof },
+                        label = { Text(if (roof) "🏠 Gabled roof: On" else "🏠 Gabled roof: Off") }
+                    )
+                }
                 Text(
-                    "Everything is free: no subscriptions, no ads, unlimited 3D renders and exports.",
+                    "Roof adds a gabled roof over the top floor in 3D. Everything is free: no subscriptions, no ads, unlimited 3D renders and exports.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2513,7 +2811,7 @@ private fun ProjectSettingsDialog(
                 if (h == null || t == null || h < 150f || h > 600f || t < 5f || t > 60f) {
                     error = "Wall height must be ${formatLenShort(150f, selectedUnit)}–${formatLenShort(600f, selectedUnit)}, thickness ${formatLenShort(5f, selectedUnit)}–${formatLenShort(60f, selectedUnit)}"
                 } else {
-                    onApply(nameText.trim(), selectedUnit, h, t)
+                    onApply(nameText.trim(), selectedUnit, h, t, roof)
                 }
             }) { Text("Save") }
         },
@@ -2819,6 +3117,7 @@ private fun PartitionEditSheet(
     var thickText by remember(partition.id, unit) { mutableStateOf(unitInput(partition.thickness, unit)) }
     var heightText by remember(partition.id, unit) { mutableStateOf(unitInput(partition.height, unit)) }
     var color by remember(partition.id) { mutableStateOf(partition.color) }
+    var showPicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val palette = listOf(
         0xFF546E7A.toInt(), 0xFF37474F.toInt(), 0xFF8D6E63.toInt(),
@@ -2904,8 +3203,12 @@ private fun PartitionEditSheet(
             }
         }
         Text("Wall colour", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             palette.forEach { c -> Swatch(color = c, selected = color == c, onClick = { color = c }) }
+            FilterChip(selected = false, onClick = { showPicker = true }, label = { Text("🎨 Custom") })
         }
         if (error != null) {
             Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(vertical = 4.dp))
@@ -2944,6 +3247,14 @@ private fun PartitionEditSheet(
             ) { Text("Apply") }
         }
     }
+    if (showPicker) {
+        ColorPickerDialog(
+            initial = color,
+            title = "🎨 Custom partition wall colour",
+            onPick = { color = it; showPicker = false },
+            onDismiss = { showPicker = false }
+        )
+    }
 }
 
 @Composable
@@ -2956,6 +3267,7 @@ private fun LabelEditSheet(
     var text by remember(label.id) { mutableStateOf(label.text) }
     var fontSize by remember(label.id) { mutableStateOf(label.fontSize) }
     var color by remember(label.id) { mutableStateOf(label.color) }
+    var showPicker by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val sizes = listOf(10f, 12f, 14f, 18f, 22f, 28f, 36f)
     val palette = listOf(
@@ -2995,8 +3307,12 @@ private fun LabelEditSheet(
             }
         }
         Text("Colour", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             palette.forEach { c -> Swatch(color = c, selected = color == c, onClick = { color = c }) }
+            FilterChip(selected = false, onClick = { showPicker = true }, label = { Text("🎨 Custom") })
         }
         if (error != null) {
             Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(vertical = 4.dp))
@@ -3013,5 +3329,209 @@ private fun LabelEditSheet(
                 modifier = Modifier.weight(1f)
             ) { Text("Apply") }
         }
+    }
+    if (showPicker) {
+        ColorPickerDialog(
+            initial = color,
+            title = "🎨 Custom label colour",
+            onPick = { color = it; showPicker = false },
+            onDismiss = { showPicker = false }
+        )
+    }
+}
+
+@Composable
+private fun TraceImageSheet(
+    project: Project,
+    activeFloor: Int,
+    unit: LengthUnit,
+    onApply: (Project, String?) -> Unit,
+    onReplace: () -> Unit,
+    onRemove: () -> Unit,
+    onClose: () -> Unit
+) {
+    val key = project.tracePath
+    val aspect = remember(key) { project.traceH / project.traceW.coerceAtLeast(1f) }
+    var opacity by remember(key) { mutableFloatStateOf(project.traceOpacity) }
+    var widthCm by remember(key) { mutableFloatStateOf(project.traceW) }
+    var posX by remember(key) { mutableFloatStateOf(project.traceX) }
+    var posY by remember(key) { mutableFloatStateOf(project.traceY) }
+
+    fun push(newOpacity: Float = opacity, newW: Float = widthCm, newX: Float = posX, newY: Float = posY) {
+        opacity = newOpacity.coerceIn(0.05f, 1f)
+        widthCm = newW
+        posX = newX
+        posY = newY
+        onApply(
+            project.copy(
+                traceOpacity = opacity,
+                traceW = newW,
+                traceH = (newW * aspect).coerceIn(20f, 6000f),
+                traceX = newX,
+                traceY = newY,
+                traceFloor = activeFloor
+            ),
+            "trace"
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 18.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🧵 Trace image", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClose) { Text("Done") }
+        }
+        Text(
+            "An underlay picture on Floor ${activeFloor + 1} shown beneath rooms and walls, so you can trace a real floor plan. It stays on this device and is not included in PNG/PDF exports.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("Opacity: ${(opacity * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Slider(value = opacity, onValueChange = { push(newOpacity = it) }, valueRange = 0.05f..1f)
+        Text("Width: ${formatLenShort(widthCm, unit)}  •  Height: ${formatLenShort(widthCm * aspect, unit)}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Slider(value = widthCm, onValueChange = { push(newW = it) }, valueRange = 100f..2000f)
+        Text("Position X: ${formatLenShort(posX, unit)}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Slider(value = posX, onValueChange = { push(newX = it) }, valueRange = -1000f..3000f)
+        Text("Position Y: ${formatLenShort(posY, unit)}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Slider(value = posY, onValueChange = { push(newY = it) }, valueRange = -1000f..3000f)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(selected = false, onClick = {
+                val rs = project.rooms.filter { it.floor == activeFloor }
+                if (rs.isNotEmpty()) {
+                    val minX = rs.minOf { it.x }; val maxX = rs.maxOf { it.x + it.w }
+                    val minY = rs.minOf { it.y }; val maxY = rs.maxOf { it.y + it.h }
+                    val cx = (minX + maxX) / 2f; val cy = (minY + maxY) / 2f
+                    push(newX = cx - widthCm / 2f, newY = cy - widthCm * aspect / 2f)
+                }
+            }, label = { Text("🎯 Center") })
+            FilterChip(selected = false, onClick = {
+                val rs = project.rooms.filter { it.floor == activeFloor }
+                if (rs.isNotEmpty()) {
+                    val minX = rs.minOf { it.x }; val maxX = rs.maxOf { it.x + it.w }
+                    val minY = rs.minOf { it.y }; val maxY = rs.maxOf { it.y + it.h }
+                    val w = (maxX - minX).coerceIn(100f, 2000f)
+                    val h = w * aspect
+                    push(newW = w, newX = minX, newY = (minY + maxY) / 2f - h / 2f)
+                }
+            }, label = { Text("📐 Fit to rooms") })
+            FilterChip(selected = false, onClick = onReplace, label = { Text("🔁 Replace image") })
+            FilterChip(selected = false, onClick = onRemove, label = { Text("🗑 Remove") })
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Tip: pick a floor plan photo or scan, set opacity around 35–50%, resize it to match one known wall, then draw rooms on top with ✏️ Room.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun EstimateSheet(
+    project: Project,
+    onPng: () -> Unit,
+    onPdf: () -> Unit,
+    onShare: () -> Unit
+) {
+    val rows = remember(project) { Estimate.rows(project) }
+    val total = remember(rows) { rows.sumOf { it.amount.toDouble() }.toFloat() }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("💰 Cost estimate (BOQ)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(Estimate.money(total), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        }
+        Text(
+            "Indicative Indian market rates for flooring, paint, partitions, doors/windows and furniture — calculated offline. Planning estimate only, not a quotation; actual prices vary by city, brand and finish.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        if (rows.isEmpty()) {
+            Text(
+                "Add rooms and furniture to the plan and the estimate appears here automatically.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            rows.groupBy { it.group }.forEach { (group, list) ->
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    group.uppercase(java.util.Locale.ROOT),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                list.forEach { r ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(r.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text(r.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(Estimate.money(r.amount), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Estimated total (indicative)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        Estimate.money(total),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            OutlinedButton(onClick = onPng, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("🖼 PNG", maxLines = 1) }
+            OutlinedButton(onClick = onPdf, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("📄 PDF", maxLines = 1) }
+            OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("📤 Share", maxLines = 1) }
+        }
+        Text(
+            "PNG saves to Pictures/Smart AI Floor Planner • PDF to Downloads/Smart AI Floor Planner • all free, no watermark.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp)
+        )
     }
 }
