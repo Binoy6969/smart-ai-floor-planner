@@ -1,0 +1,15 @@
+*.iml
+.gradle/
+/local.properties
+.idea/
+.DS_Store
+build/
+.kotlin/
+keystore.properties
+*.jks
+*.keystore
+
+# Build outputs and local release bundle (APK/AAB are published on GitHub Releases)
+/dist/
+# Signing secrets — never commit
+/keystore/

@@ -1,0 +1,835 @@
+package com.smartaifloorplanner.app.ai
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import com.smartaifloorplanner.app.data.Catalog
+import com.smartaifloorplanner.app.data.CatalogItem
+import com.smartaifloorplanner.app.data.Furnish
+import com.smartaifloorplanner.app.data.Opening
+import com.smartaifloorplanner.app.data.Partition
+import com.smartaifloorplanner.app.data.PlanLabel
+import com.smartaifloorplanner.app.data.PlacedItem
+import com.smartaifloorplanner.app.data.Project
+import com.smartaifloorplanner.app.data.Room
+import com.smartaifloorplanner.app.data.colorNameArgb
+import com.smartaifloorplanner.app.data.templateProject
+import com.smartaifloorplanner.app.data.usedFloorCount
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyStore
+import java.util.Locale
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import kotlin.math.max
+import kotlin.math.min
+
+data class AssistantMessage(
+    val fromUser: Boolean,
+    val text: String
+)
+
+data class AiSettings(
+    val enabled: Boolean = false,
+    val endpoint: String = "https://api.openai.com/v1/chat/completions",
+    val apiKey: String = "",
+    val model: String = "gpt-4o-mini"
+)
+
+object AiPrefs {
+    private const val KEY_ALIAS = "smart_ai_floor_planner_api_key"
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("ai_settings", Context.MODE_PRIVATE)
+
+    private fun secretKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        gen.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build()
+        )
+        return gen.generateKey()
+    }
+
+    private fun encryptKey(plain: String): String {
+        if (plain.isBlank()) return ""
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+            val iv = cipher.iv
+            val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+            "enc:" + Base64.encodeToString(iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(ct, Base64.NO_WRAP)
+        } catch (e: Exception) {
+            plain
+        }
+    }
+
+    private fun decryptKey(stored: String): String {
+        if (stored.isBlank()) return ""
+        if (!stored.startsWith("enc:")) return stored // migrate legacy plain value on next save
+        return try {
+            val parts = stored.split(":")
+            if (parts.size != 3) return ""
+            val iv = Base64.decode(parts[1], Base64.NO_WRAP)
+            val ct = Base64.decode(parts[2], Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(ct), Charsets.UTF_8)
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    fun load(ctx: Context): AiSettings {
+        val p = prefs(ctx)
+        return AiSettings(
+            enabled = p.getBoolean("enabled", false),
+            endpoint = p.getString("endpoint", "https://api.openai.com/v1/chat/completions") ?: "",
+            apiKey = decryptKey(p.getString("apiKey", "") ?: ""),
+            model = p.getString("model", "gpt-4o-mini") ?: "gpt-4o-mini"
+        )
+    }
+
+    fun save(ctx: Context, s: AiSettings) {
+        prefs(ctx).edit()
+            .putBoolean("enabled", s.enabled)
+            .putString("endpoint", s.endpoint)
+            .putString("apiKey", encryptKey(s.apiKey.trim()))
+            .putString("model", s.model)
+            .apply()
+    }
+}
+
+data class AssistantReply(
+    val text: String,
+    val project: Project
+)
+
+class Assistant(private val context: Context) {
+
+    suspend fun respond(
+        project: Project,
+        history: List<AssistantMessage>,
+        input: String
+    ): AssistantReply {
+        // 1. Deterministic local command engine (works fully offline, free)
+        val local = executeLine(project, input)
+        if (local != null) return local
+
+        // 2. Optional user-configured cloud LLM (OpenAI / OpenAI-compatible)
+        val settings = AiPrefs.load(context)
+        if (settings.enabled && settings.apiKey.isNotBlank() && settings.endpoint.isNotBlank()) {
+            val remote = askCloud(settings, project, history, input)
+            if (remote.text != null) {
+                val (replyText, actionLines) = splitRemote(remote.text)
+                var proj = project
+                val results = mutableListOf<String>()
+                actionLines.forEach { line ->
+                    executeLine(proj, line)?.let {
+                        proj = it.project
+                        if (it.text.isNotBlank()) results.add(it.text)
+                    }
+                }
+                val text = buildString {
+                    if (replyText.isNotBlank()) append(replyText.trim())
+                    if (results.isNotEmpty()) {
+                        if (isNotEmpty()) append("\n\n")
+                        append(results.joinToString("\n"))
+                    }
+                }
+                return AssistantReply(text.ifBlank { "Done." }, proj)
+            }
+            val why = remote.error ?: "unknown error"
+            return AssistantReply(
+                fallback(input) + "\n\n⚠️ Cloud AI request failed: $why\n" +
+                    "Check Settings → AI Assistant: API key, model name, endpoint and internet connection.",
+                project
+            )
+        }
+
+        if (settings.enabled && settings.apiKey.isBlank()) {
+            return AssistantReply(
+                fallback(input) + "\n\n⚠️ Cloud AI is enabled but no API key is set. Open Settings → AI Assistant and paste your OpenAI API key.",
+                project
+            )
+        }
+
+        // 3. Friendly offline fallback with suggestions
+        return AssistantReply(fallback(input), project)
+    }
+
+    private fun fallback(input: String): String {
+        return "I can design and edit your home right here, for free. Try one of these:\n" +
+            "• \"Design my living room\"\n" +
+            "• \"Add a sofa to the bedroom\"\n" +
+            "• \"Paint the walls blue\"\n" +
+            "• \"Make the room 5x4\"\n" +
+            "• \"Add a kitchen\" or \"Add a bathroom\" or \"Add a corridor\"\n" +
+            "• \"Flip the doors outward\"\n" +
+            "• \"Add a partition wall\" or \"Add a label Living area\"\n" +
+            "• \"Add a floor\" or \"Add stairs to the corridor\"\n" +
+            "• \"What's in my project?\"\n" +
+            "You can also enable a cloud AI model in Settings (optional, uses your own key)."
+    }
+
+    // ---------------------------------------------------------------------
+    // Local command engine
+    // ---------------------------------------------------------------------
+
+    /** Returns null when the input is not a recognized app command. */
+    fun executeLine(project: Project, raw: String): AssistantReply? {
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+        val t = text.lowercase(Locale.ROOT)
+
+        // Greeting / help
+        if (Regex("^(hi|hello|hey|yo|help|what can you do|how do you work)\\b").containsMatchIn(t)) {
+            return AssistantReply(
+                "Hi! I'm your free Smart AI Floor Planner assistant. I can design rooms, add furniture, doors, windows, " +
+                    "stairs and corridors, flip door swings, add partition walls, labels and floors, change colors, resize rooms and answer questions. " +
+                    "Try: \"Design my bedroom\", \"Add a corridor\", \"Flip the doors outward\" or \"Add a partition wall\".",
+                project
+            )
+        }
+
+        // Clear
+        if (t.contains("clear") || t.contains("empty the") || Regex("\\bdelete all\\b").containsMatchIn(t)) {
+            return when {
+                saysAll(t) || t.contains("project") -> {
+                    AssistantReply("Cleared the whole project. Start fresh!", project.copy(rooms = emptyList(), items = emptyList(), openings = emptyList(), partitions = emptyList(), labels = emptyList(), floorCount = 1))
+                }
+                t.contains("furniture") || t.contains("items") || t.contains("item") || t.contains("empty the") -> {
+                    AssistantReply("Removed all furniture from the project.", project.copy(items = emptyList()))
+                }
+                else -> AssistantReply("Removed all furniture. Say \"clear all\" to also remove rooms.", project.copy(items = emptyList()))
+            }
+        }
+
+        // Add floor
+        if (Regex("\\b(add|create|new|another)\\b.*\\bfloor\\b").containsMatchIn(t) &&
+            !t.contains("floor color") && !t.contains("flooring") && !t.contains("material") && colorNameArgb(t) == null &&
+            !Regex("\\b(carpet|tile|wood|wooden|parquet|concrete)\\b").containsMatchIn(t)
+        ) {
+            val newCount = project.floorCount.coerceAtLeast(1) + 1
+            return AssistantReply(
+                "Added Floor $newCount (${newCount} floors total). Open the Floors menu in the editor to switch to it or copy the floor below.",
+                project.copy(floorCount = newCount, updatedAt = System.currentTimeMillis())
+            )
+        }
+
+        // Flip / swing doors & windows inside or outside
+        if (Regex("\\b(flip|swing|reverse|rotate)\\b").containsMatchIn(t) &&
+            Regex("\\b(door|doors|window|windows|opening|openings)\\b").containsMatchIn(t)
+        ) {
+            val wantsWindow = t.contains("window")
+            val wantsDoor = t.contains("door")
+            val pool = project.openings.filter { o ->
+                when {
+                    wantsWindow && !wantsDoor -> o.kind == "window"
+                    wantsDoor && !wantsWindow -> o.kind != "window"
+                    else -> true
+                }
+            }
+            if (pool.isEmpty()) {
+                return AssistantReply("There are no matching doors or windows to flip. Add one first, e.g. \"Add a door to the living room\".", project)
+            }
+            val poolIds = pool.map { it.id }.toSet()
+            if (t.contains("hinge")) {
+                val proj = project.copy(openings = project.openings.map {
+                    if (it.id in poolIds) it.copy(hingeFlip = !it.hingeFlip) else it
+                }, updatedAt = System.currentTimeMillis())
+                return AssistantReply("Moved the hinge to the other side on ${pool.size} opening(s). Check the 2D plan.", proj)
+            }
+            val setSide: Boolean? = when {
+                Regex("\\b(outward|outside|exterior|out)\\b").containsMatchIn(t) -> true
+                Regex("\\b(inward|inside|interior)\\b").containsMatchIn(t) -> false
+                else -> null
+            }
+            var flipped = 0
+            val proj = project.copy(openings = project.openings.map { o ->
+                if (o.id in poolIds && o.kind != "window") {
+                    flipped++
+                    o.copy(flip = setSide ?: !o.flip)
+                } else o
+            }, updatedAt = System.currentTimeMillis())
+            val desc = when (setSide) { true -> "outward"; false -> "inward"; else -> "to the other side" }
+            return AssistantReply("Flipped $flipped door(s) to swing $desc. The plan redraws the swing arc immediately.", proj)
+        }
+
+        // Add CAD partition wall
+        if (Regex("\\b(add|draw|create|make|new)\\b").containsMatchIn(t) &&
+            Regex("\\b(partition|wall|walls)\\b").containsMatchIn(t) &&
+            colorNameArgb(t) == null && !t.contains("color") && !t.contains("paint") &&
+            !Regex("\\b(bathroom|kitchen|living|bedroom|office|corridor)\\b.*\\broom\\b").containsMatchIn(t)
+        ) {
+            val room = pickRoom(project, t, null) ?: project.rooms.firstOrNull()
+            if (room == null) return AssistantReply("Add a room first and I'll place a partition wall inside it.", project)
+            var len = room.w - 40f
+            Regex("(\\d+(?:\\.\\d+)?)\\s*(m|cm)?").find(t)?.let { m ->
+                val v = m.groupValues[1].toFloatOrNull()
+                if (v != null) len = if (m.groupValues[2] == "cm" || v > 30f) v else v * 100f
+            }
+            len = len.coerceIn(50f, max(50f, room.w - 20f))
+            val y = room.cy
+            val part = Partition(
+                floor = room.floor,
+                x1 = room.cx - len / 2f, y1 = y,
+                x2 = room.cx + len / 2f, y2 = y
+            )
+            return AssistantReply(
+                "Added a ${(part.length / 100f).format1()}m partition wall in the ${room.name}. Tap it on the 2D plan to select, drag it, or open Edit to change thickness, height and color.",
+                project.copy(partitions = project.partitions + part, updatedAt = System.currentTimeMillis())
+            )
+        }
+
+        // Add text label
+        Regex("^(?:add|place|put|create)\\s+(?:a\\s+)?(?:text\\s+)?label(?:\\s+(?:saying|with text|text))?[\\s:]*[\"']?(.+?)[\"']?\\s*$").find(t)?.let { m ->
+            val labelText = m.groupValues[1].trim()
+            if (labelText.isNotEmpty() && labelText.length <= 48) {
+                val room = pickRoom(project, labelText, null) ?: project.rooms.firstOrNull()
+                val floor = room?.floor ?: 0
+                val lx = room?.cx ?: 200f
+                val ly = if (room != null) room.y + 50f else 40f
+                val labelEl = PlanLabel(floor = floor, x = lx, y = ly, text = m.groupValues[1].trim().replaceFirstChar { it.uppercase() })
+                return AssistantReply("Added the label \"${labelEl.text}\" on Floor ${floor + 1}. Drag it anywhere on the plan.", project.copy(labels = project.labels + labelEl, updatedAt = System.currentTimeMillis()))
+            }
+        }
+
+        // Design / furnish / decorate / style
+        val designMatch = Regex("\\b(design|furnish|decorate|arrange|style|makeover|auto[- ]?furnish|auto[- ]?design)\\b").find(t)
+        if (designMatch != null) {
+            val style = detectStyle(t) ?: styleForExisting(project, t)
+            val roomName = roomLabel(style, t)
+            val targetRoom = pickRoom(project, t, style)
+            var proj = project
+            val room: Room
+            if (targetRoom != null) {
+                room = targetRoom
+                val inside = proj.items.filter { it.floor == room.floor && it.x >= room.x && it.x <= room.x + room.w && it.y >= room.y && it.y <= room.y + room.h }
+                proj = proj.copy(items = proj.items - inside, updatedAt = System.currentTimeMillis())
+            } else {
+                val x = if (proj.rooms.isEmpty()) 0f else proj.rooms.maxOf { it.x + it.w } + 60f
+                room = Room(name = roomName, x = x, y = 0f, w = 460f, h = 420f)
+                proj = proj.copy(rooms = proj.rooms + room, updatedAt = System.currentTimeMillis())
+            }
+            val added = Furnish.designRoom(room, style).map { it.copy(floor = room.floor) }
+            val extraOpenings = if (proj.openings.none { it.roomId == room.id }) Furnish.defaultOpenings(room, style) else emptyList()
+            proj = proj.copy(items = proj.items + added, openings = proj.openings + extraOpenings, updatedAt = System.currentTimeMillis())
+            val names = added.joinToString(", ") { it.name }
+            return AssistantReply(
+                "I designed your ${room.name} in a ${styleName(style)} style with ${added.size} pieces: $names. " +
+                    "You can drag anything around or ask me to change colors.",
+                proj
+            )
+        }
+
+        // Remove item
+        Regex("^(remove|delete|get rid of|take out)\\b(.*)$").find(t)?.let { m ->
+            val rest = m.groupValues[2].trim()
+            val opening = findOpening(project, rest)
+            if (opening != null) {
+                val proj = project.copy(openings = project.openings.filterNot { it.id == opening.id }, updatedAt = System.currentTimeMillis())
+                return AssistantReply("Removed the ${opening.name.lowercase()} from your plan.", proj)
+            }
+            val item = findPlacedItem(project, rest)
+            if (item != null) {
+                val proj = project.copy(items = project.items.filterNot { it.id == item.id }, updatedAt = System.currentTimeMillis())
+                return AssistantReply("Removed the ${item.name.lowercase()} from your plan.", proj)
+            }
+            val room = pickRoom(project, rest)
+            if (room != null && (rest.contains("room") || detectStyle(rest) != null)) {
+                val proj = project.copy(
+                    rooms = project.rooms.filterNot { it.id == room.id },
+                    items = project.items.filterNot { it.floor == room.floor && it.x >= room.x && it.x <= room.x + room.w && it.y >= room.y && it.y <= room.y + room.h },
+                    openings = project.openings.filterNot { it.roomId == room.id },
+                    updatedAt = System.currentTimeMillis()
+                )
+                return AssistantReply("Removed the ${room.name} and its furniture.", proj)
+            }
+            return AssistantReply("I couldn't find that item in your project. Ask \"what's in my project?\" to see everything.", project)
+        }
+
+        // Add room
+        if (Regex("\\b(add|create|new)\\b").containsMatchIn(t) && Regex("\\broom\\b|\\bbedroom\\b|\\bliving room\\b|\\bkitchen\\b|\\bbathroom\\b|\\boffice\\b|\\bstudio\\b|\\bcorridor\\b|\\bhallway\\b|\\bhall\\b").containsMatchIn(t)) {
+            val style = detectStyle(t)
+            // "add a sofa to the bedroom" is an item command, not a room command
+            val candidateItem = Catalog.findByName(removeRoomPhrase(t).replace(Regex("\\b(add|create|new|a|an|the|to|in|into)\\b"), " ").trim())
+            if (candidateItem == null || Regex("\\b(add|create|new)\\s+(a|an|the)?\\s*(new\\s+)?(room|bedroom|living room|kitchen|bathroom|office|studio)(\\s*$|[.!?])").containsMatchIn(t)) {
+                val existing = if (style != null) {
+                    project.rooms.firstOrNull { Furnish.styleForName(it.name) == style && it.name.lowercase(Locale.ROOT) != "room" }
+                } else {
+                    project.rooms.firstOrNull { t.contains(it.name.lowercase(Locale.ROOT)) }
+                }
+                if (existing != null && !t.contains("new") && !t.contains("another")) {
+                    return AssistantReply("You already have a ${existing.name}. Try \"Design my ${existing.name.lowercase()}\" or say \"Add a new bedroom\".", project)
+                }
+                val newName = roomLabel(style ?: "room", t).let { if (it.equals("Room", true)) "Room ${project.rooms.size + 1}" else it }
+                val x = if (project.rooms.isEmpty()) 0f else project.rooms.maxOf { it.x + it.w } + 60f
+                val y = 0f
+                val roomW = when (style) { "bathroom" -> 300f; "corridor" -> 560f; "kitchen" -> 460f; else -> 420f }
+                val roomH = when (style) { "bathroom" -> 280f; "corridor" -> 170f; else -> 400f }
+                val room = Room(
+                    name = newName, x = x, y = y,
+                    w = roomW, h = roomH,
+                    floorType = if (style == "kitchen" || style == "bathroom") "Tile" else "Wood",
+                    floorColor = when (style) {
+                        "bathroom" -> 0xFFCFD8DC.toInt()
+                        "corridor" -> 0xFFE6D3B3.toInt()
+                        else -> 0xFFD7B899.toInt()
+                    }
+                )
+                val newOpenings = Furnish.defaultOpenings(room, style ?: "studio")
+                val proj = project.copy(rooms = project.rooms + room, openings = project.openings + newOpenings, updatedAt = System.currentTimeMillis())
+                return AssistantReply(
+                    "Added a new ${room.name} (${(room.w / 100).toInt()}m × ${(room.h / 100).toInt()}m) with ${newOpenings.size} door/window(s). " +
+                        "Want me to furnish it? Just say \"Design my ${room.name.lowercase()}\".",
+                    proj
+                )
+            }
+        }
+
+        // Add item
+        Regex("\\b(add|place|put|insert)\\b(.*)$").find(t)?.let { m ->
+            val rest = m.groupValues[2]
+            val item = Catalog.findByName(stripRoomWords(rest).replace(Regex("\\b(a|an|the|some|new|and|to|in|into|at|on|my|the)\\b"), " ").trim())
+                ?: Catalog.findByName(stripRoomWords(rest).regexItem() ?: "")
+            if (item != null && item.isOpening) {
+                var proj = project
+                var room = pickRoom(project, t, null)
+                if (room == null) {
+                    val st = detectStyle(t) ?: "living"
+                    room = Room(name = roomLabel(st, t), x = 0f, y = 0f, w = 460f, h = 420f)
+                    proj = proj.copy(rooms = proj.rooms + room)
+                }
+                val wall = if (item.openingKind == "window") 0 else 2
+                val sameWall = proj.openings.count { it.roomId == room.id && it.wall == wall }
+                val pos = room.wallLength(wall) * (0.3f + 0.3f * sameWall)
+                val opening = Furnish.makeOpening(room, item.id, wall, pos)
+                if (opening != null) {
+                    proj = proj.copy(openings = proj.openings + opening, updatedAt = System.currentTimeMillis())
+                    return AssistantReply(
+                        "Added a ${item.name.lowercase()} to the ${wallLabel(wall)} wall of the ${room.name}. " +
+                            "Tap it on the plan to slide it or edit its size.",
+                        proj
+                    )
+                }
+            }
+            if (item != null) {
+                val room = pickRoom(project, t, null)
+                if (room == null) {
+                    val newRoom = Room(name = "Room 1", x = 0f, y = 0f, w = 440f, h = 400f)
+                    val newItem = makePlaced(item, newRoom.cx, newRoom.cy, 0f, 0)
+                    val proj = project.copy(
+                        rooms = listOf(newRoom), items = listOf(newItem),
+                        openings = Furnish.defaultOpenings(newRoom, "studio"),
+                        updatedAt = System.currentTimeMillis()
+                    )
+                    return AssistantReply("I created a room and placed your ${item.name.lowercase()} in the middle. Drag it where you like!", proj)
+                }
+                val count = project.items.count { it.floor == room.floor && it.x >= room.x && it.x <= room.x + room.w && it.y >= room.y && it.y <= room.y + room.h }
+                val angle = count * 1.9f
+                val radius = min(room.w, room.h) * 0.16f
+                val cx = (room.cx + kotlin.math.cos(angle) * radius).coerceIn(room.x + 40f, room.x + room.w - 40f)
+                val cy = (room.cy + kotlin.math.sin(angle) * radius).coerceIn(room.y + 40f, room.y + room.h - 40f)
+                val newItem = makePlaced(item, cx, cy, 0f, 0).copy(floor = room.floor)
+                val proj = project.copy(items = project.items + newItem, updatedAt = System.currentTimeMillis())
+                return AssistantReply("Placed a ${item.name.lowercase()} in the ${room.name}. Tap and drag it to fine-tune the position.", proj)
+            }
+        }
+
+        // Walls color
+        if (t.contains("wall")) {
+            val color = colorNameArgb(t)
+            if (color != null) {
+                val all = saysAll(t)
+                val targetAll = all || t.contains("partition")
+                val room = pickRoom(project, t)
+                val newRooms = if (targetAll || room == null) {
+                    project.rooms.map { it.copy(wallColor = color) }
+                } else {
+                    project.rooms.map { if (it.id == room.id) it.copy(wallColor = color) else it }
+                }
+                val newPartitions = if (t.contains("partition") || all) {
+                    project.partitions.map { p -> if (all || room == null || p.floor == room.floor) p.copy(color = color) else p }
+                } else project.partitions
+                val proj = project.copy(rooms = newRooms, partitions = newPartitions, updatedAt = System.currentTimeMillis())
+                return AssistantReply("Painted the walls ${colorWord(t)}. Check it out in 2D and 3D!", proj)
+            }
+        }
+
+        // Floor color / material
+        if (t.contains("floor")) {
+            val color = colorNameArgb(t)
+            val material = when {
+                t.contains("wood") || t.contains("wooden") || t.contains("oak") || t.contains("parquet") -> "Wood"
+                t.contains("tile") || t.contains("tiles") -> "Tile"
+                t.contains("carpet") -> "Carpet"
+                t.contains("concrete") -> "Concrete"
+                else -> null
+            }
+            if (color != null || material != null) {
+                val room = pickRoom(project, t)
+                val apply: (Room) -> Room = { r ->
+                    val newColor = color ?: when (material) {
+                        "Tile" -> 0xFFCFD8DC.toInt()
+                        "Carpet" -> 0xFFB0BEC5.toInt()
+                        "Concrete" -> 0xFF9E9E9E.toInt()
+                        else -> 0xFFD7B899.toInt()
+                    }
+                    r.copy(floorType = material ?: r.floorType, floorColor = newColor)
+                }
+                val proj = if (room == null || saysAll(t)) project.copy(rooms = project.rooms.map(apply), updatedAt = System.currentTimeMillis())
+                else project.copy(rooms = project.rooms.map { if (it.id == room.id) apply(it) else it }, updatedAt = System.currentTimeMillis())
+                val desc = buildString {
+                    if (material != null) append("${material.lowercase()} ")
+                    if (color != null) append(colorWord(t))
+                    append(" floor")
+                }
+                return AssistantReply("Updated the floor to $desc.", proj)
+            }
+        }
+
+        // Resize room
+        Regex("(\\d+(?:\\.\\d+)?)\\s*(?:m|cm|meters?)?\\s*(?:x|by|×|\\*)\\s*(\\d+(?:\\.\\d+)?)\\s*(?:m|cm|meters?)?").find(t)?.let { m ->
+            if (t.contains("room") || t.contains("make") || t.contains("resize") || t.contains("size")) {
+                val room = pickRoom(project, t) ?: return@let
+                var a = m.groupValues[1].toFloatOrNull()
+                var b = m.groupValues[2].toFloatOrNull()
+                if (a != null && b != null) {
+                    if (t.contains("cm")) {
+                        // keep cm
+                    } else if (a < 30f && b < 30f) {
+                        a *= 100f; b *= 100f
+                    }
+                    val nw = a.coerceIn(100f, 3000f)
+                    val nh = b.coerceIn(100f, 3000f)
+                    var proj = project.copy(rooms = project.rooms.map { if (it.id == room.id) it.copy(w = nw, h = nh) else it }, updatedAt = System.currentTimeMillis())
+                    proj = proj.copy(items = proj.items.map { item ->
+                        if (item.floor == room.floor && item.x >= room.x - 20f && item.x <= room.x + room.w + 20f && item.y >= room.y - 20f && item.y <= room.y + room.h + 20f) {
+                            val nx = item.x.coerceIn(room.x + 15f, room.x + nw - 15f)
+                            val ny = item.y.coerceIn(room.y + 15f, room.y + nh - 15f)
+                            item.copy(x = nx, y = ny)
+                        } else item
+                    })
+                    return AssistantReply("Resized the ${room.name} to ${(nw / 100).format1()}m × ${(nh / 100).format1()}m.", proj)
+                }
+            }
+        }
+
+        // Rotate
+        if (t.contains("rotate") || t.contains("turn")) {
+            val left = t.contains("left") || t.contains("counter")
+            val item = findPlacedItem(project, t) ?: project.items.lastOrNull()
+            if (item != null) {
+                val delta = if (left) -90f else 90f
+                val proj = project.copy(items = project.items.map {
+                    if (it.id == item.id) it.copy(rotation = (((it.rotation + delta) % 360f) + 360f) % 360f) else it
+                }, updatedAt = System.currentTimeMillis())
+                return AssistantReply("Rotated the ${item.name.lowercase()} 90° ${if (left) "left" else "right"}.", proj)
+            }
+        }
+
+        // Paint a specific item
+        val anyItem = findPlacedItem(project, t)
+        val itemColor = colorNameArgb(t)
+        if (anyItem != null && itemColor != null && (t.contains("make") || t.contains("paint") || t.contains("color") || t.contains("change") || t.contains("turn"))) {
+            val proj = project.copy(items = project.items.map {
+                if (it.id == anyItem.id) it.copy(color = itemColor) else it
+            }, updatedAt = System.currentTimeMillis())
+            return AssistantReply("Recolored the ${anyItem.name.lowercase()} for you.", proj)
+        }
+
+        // Rename project
+        Regex("rename (?:the )?(?:project|plan) to (.+)$").find(t)?.let { m ->
+            val newName = raw.trim().substringAfterLast(" to ", "").trim()
+            if (newName.isNotEmpty()) {
+                return AssistantReply("Renamed the project to \"$newName\".", project.copy(name = newName, updatedAt = System.currentTimeMillis()))
+            }
+        }
+
+        // Summary / question
+        if (Regex("\\b(what'?s in|what is in|summary|describe|status|how many|how big|tell me about|list)\\b").containsMatchIn(t)) {
+            return AssistantReply(describe(project), project)
+        }
+
+        // Size query
+        if (t.contains("how big") || t.contains("size")) {
+            return AssistantReply(describe(project), project)
+        }
+
+        return null
+    }
+
+    /** True only for an explicit "all" word ("wall", "hallway", "small" must not count). */
+    private fun saysAll(t: String): Boolean =
+        Regex("\\ball\\b").containsMatchIn(t) || t.contains("everything") || t.contains("whole")
+
+    private fun describe(project: Project): String {
+        if (project.rooms.isEmpty()) return "Your project \"${project.name}\" is empty. Ask me to add a room, for example \"Add a living room\"."
+        val sb = StringBuilder()
+        sb.append("Project \"${project.name}\": ${project.rooms.size} room(s), ${project.items.size} item(s), ${project.partitions.size} partition wall(s), ${project.usedFloorCount()} floor(s).\n")
+        project.rooms.forEach { r ->
+            val inRoom = project.items.count { it.floor == r.floor && it.x >= r.x && it.x <= r.x + r.w && it.y >= r.y && it.y <= r.y + r.h }
+            val ops = project.openings.count { it.roomId == r.id }
+            sb.append("• F${r.floor + 1} ${r.name}: ${(r.w / 100).format1()}m × ${(r.h / 100).format1()}m, ${r.floorType.lowercase()} floor, $ops door(s)/window(s), $inRoom item(s)\n")
+        }
+        if (project.items.isNotEmpty()) {
+            sb.append("Furniture: ").append(project.items.groupBy { it.name }.entries.joinToString(", ") { "${it.value.size}× ${it.key}" })
+        }
+        return sb.toString().trim()
+    }
+
+    private fun detectStyle(t: String): String? = when {
+        t.contains("bedroom") || t.contains("bed room") -> "bedroom"
+        t.contains("living") || t.contains("lounge") || t.contains("family room") -> "living"
+        t.contains("kitchen") || t.contains("dining") -> "kitchen"
+        t.contains("bath") || t.contains("toilet") || t.contains("wc") -> "bathroom"
+        t.contains("office") || t.contains("study") -> "office"
+        Regex("\\b(corridor|hallway|hall|passage|entry)\\b").containsMatchIn(t) -> "corridor"
+        t.contains("studio") || t.contains("apartment") -> "studio"
+        else -> null
+    }
+
+    private fun styleForExisting(project: Project, t: String): String {
+        val room = pickRoom(project, t)
+        if (room != null) return Furnish.styleForName(room.name)
+        return "living"
+    }
+
+    private fun styleName(style: String): String = when (style) {
+        "bedroom" -> "bedroom"
+        "living" -> "living room"
+        "kitchen" -> "kitchen"
+        "bathroom" -> "bathroom"
+        "office" -> "office"
+        "corridor" -> "corridor"
+        else -> "studio"
+    }
+
+    private fun roomLabel(style: String, t: String): String = when (style) {
+        "bedroom" -> "Bedroom"
+        "living" -> "Living Room"
+        "kitchen" -> "Kitchen"
+        "bathroom" -> "Bathroom"
+        "office" -> "Office"
+        "corridor" -> if (t.contains("hall")) "Hallway" else "Corridor"
+        "studio" -> "Studio"
+        "room" -> "Room"
+        else -> "Room"
+    }
+
+    private fun pickRoom(project: Project, t: String, style: String? = null): Room? {
+        val lower = t.lowercase(Locale.ROOT)
+        project.rooms.firstOrNull { lower.contains(it.name.lowercase(Locale.ROOT)) }?.let { return it }
+        val wantedStyle = style ?: detectStyle(lower)
+        if (wantedStyle != null) {
+            // A specific room type was requested: only match a room of that type, otherwise null
+            return project.rooms.firstOrNull {
+                Furnish.styleForName(it.name) == wantedStyle && !(it.name.lowercase(Locale.ROOT) == "room" && wantedStyle == "studio")
+            }
+        }
+        if (project.rooms.isEmpty()) return null
+        // Nothing specified: pick a room whose name is mentioned, else the first room
+        return project.rooms.firstOrNull { r ->
+            val first = r.name.lowercase(Locale.ROOT).split(" ").firstOrNull() ?: return@firstOrNull false
+            first.length > 2 && lower.contains(first)
+        } ?: project.rooms.first()
+    }
+
+    private fun findPlacedItem(project: Project, t: String): PlacedItem? {
+        val lower = t.lowercase(Locale.ROOT)
+        // exact catalog name mention first
+        val sorted = Catalog.items.sortedByDescending { it.name.length }
+        for (c in sorted) {
+            if (lower.contains(c.name.lowercase(Locale.ROOT))) {
+                project.items.lastOrNull { it.catalogId == c.id }?.let { return it }
+                // synonym fallback with same catalog item
+            }
+        }
+        val ci = Catalog.findByName(removeRoomPhrase(lower).replace(Regex("\\b(the|a|an|my|of|from|in|to)\\b"), " ").trim())
+        if (ci != null) project.items.lastOrNull { it.catalogId == ci.id }?.let { return it }
+        // match by stored item name
+        return project.items.lastOrNull { lower.contains(it.name.lowercase(Locale.ROOT)) }
+    }
+
+    private fun makePlaced(item: CatalogItem, x: Float, y: Float, rotation: Float, colorIndex: Int): PlacedItem =
+        PlacedItem(
+            catalogId = item.id, name = item.name, x = x, y = y, rotation = rotation,
+            w = item.w, d = item.d, h = item.h, color = item.colors[colorIndex % item.colors.size]
+        )
+
+    private fun findOpening(project: Project, t: String): Opening? {
+        val lower = t.lowercase(Locale.ROOT)
+        val wantsWindow = lower.contains("window")
+        val wantsDoor = lower.contains("door")
+        if (!wantsWindow && !wantsDoor) return null
+        val room = pickRoom(project, t, null)
+        val pool = project.openings.filter { o ->
+            (room == null || o.roomId == room.id) &&
+                ((wantsWindow && o.kind == "window") || (wantsDoor && o.kind != "window"))
+        }
+        return pool.lastOrNull()
+    }
+
+    private fun wallLabel(wall: Int): String = when (wall) {
+        0 -> "top"; 1 -> "right"; 2 -> "bottom"; else -> "left"
+    }
+
+    private fun colorWord(t: String): String {
+        val words = listOf("white", "ivory", "cream", "peach", "blush", "rose", "coral", "terracotta", "mustard", "sky", "ocean", "teal", "mint", "sage", "olive", "lavender", "lilac", "sand", "beige", "slate", "charcoal", "graphite", "navy", "blue", "green", "pink", "purple", "gray", "grey", "dark", "orange", "yellow", "red", "gold", "silver")
+        return words.firstOrNull { t.contains(it) } ?: "new color"
+    }
+
+    private fun removeRoomPhrase(t: String): String {
+        var s = t
+        val styles = listOf("living room", "bedroom", "bed room", "kitchen", "bathroom", "corridor", "hallway", "office", "studio", "room")
+        styles.forEach { s = s.replace(Regex("\\b(to|in|into|inside|of) (the |my )?$it\\b"), " ") }
+        return s
+    }
+
+    private fun stripRoomWords(t: String): String {
+        var s = t
+        listOf("living room", "bedroom", "bed room", "kitchen", "bathroom", "corridor", "hallway", "office", "studio", "room").forEach {
+            s = s.replace(it, " ")
+        }
+        return s
+    }
+
+    private fun String.regexItem(): String? {
+        // look for catalog names inside the text
+        val s = lowercase(Locale.ROOT)
+        return Catalog.items.sortedByDescending { it.name.length }
+            .firstOrNull { s.contains(it.name.lowercase(Locale.ROOT)) }?.name
+    }
+
+    private fun Float.format1(): String {
+        val whole = this.toInt()
+        val dec = ((this - whole) * 10).toInt().coerceIn(0, 9)
+        return if (dec == 0) "$whole" else "$whole.$dec"
+    }
+
+    // ---------------------------------------------------------------------
+    // Optional cloud LLM (OpenAI-compatible chat completions)
+    // ---------------------------------------------------------------------
+
+    private fun splitRemote(raw: String): Pair<String, List<String>> {
+        val reply = StringBuilder()
+        val actions = mutableListOf<String>()
+        raw.lines().forEach { line ->
+            val trimmed = line.trim()
+            if (trimmed.startsWith("CMD:", ignoreCase = true)) {
+                trimmed.substring(4).split("|").forEach { cmd ->
+                    val c = cmd.trim()
+                    if (c.isNotEmpty()) actions.add(c)
+                }
+            } else {
+                if (reply.isNotEmpty()) reply.append("\n")
+                reply.append(line)
+            }
+        }
+        return reply.toString().trim() to actions
+    }
+
+    private fun projectSummary(project: Project): String {
+        if (project.rooms.isEmpty()) return "No rooms yet."
+        return project.rooms.joinToString("; ") { r ->
+            val items = project.items.filter { it.floor == r.floor && it.x >= r.x && it.x <= r.x + r.w && it.y >= r.y && it.y <= r.y + r.h }
+            val ops = project.openings.count { it.roomId == r.id }
+            "${r.name} ${(r.w / 100).format1()}x${(r.h / 100).format1()}m, $ops openings (${items.joinToString(", ") { it.name }.ifBlank { "empty" }})"
+        }
+    }
+
+    private data class CloudResult(val text: String? = null, val error: String? = null)
+
+    /** Accepts either a full chat-completions URL or a base URL such as https://api.openai.com/v1 */
+    private fun normalizeEndpoint(raw: String): String {
+        var u = raw.trim().trimEnd('/')
+        if (u.isEmpty()) u = "https://api.openai.com/v1"
+        if (u.endsWith("/chat/completions")) return u
+        if (u.endsWith("/v1") || u.endsWith("/openai/v1") || u.contains("/v1/")) return "$u/chat/completions"
+        return "$u/v1/chat/completions"
+    }
+
+    private suspend fun askCloud(
+        settings: AiSettings,
+        project: Project,
+        history: List<AssistantMessage>,
+        input: String
+    ): CloudResult = withContext(Dispatchers.IO) {
+        try {
+            val url = URL(normalizeEndpoint(settings.endpoint))
+            val isOpenRouter = url.host.contains("openrouter.ai", ignoreCase = true)
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 20000
+                readTimeout = 60000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer ${settings.apiKey.trim()}")
+                if (isOpenRouter) {
+                    setRequestProperty("HTTP-Referer", "https://smartaifloorplanner.app")
+                    setRequestProperty("X-Title", "Smart AI Floor Planner")
+                }
+            }
+            val catalogList = Catalog.items.joinToString(", ") { it.name }
+            val system = "You are the built-in free AI assistant of Smart AI Floor Planner, a home design app with a 2D floor plan editor and 3D view. " +
+                "Be concise and friendly (max 3 short sentences). " +
+                "Current project: ${project.name}. Rooms: ${projectSummary(project)}. " +
+                "You can control the app by adding ONE final line starting with 'CMD: ' with commands separated by ' | '. " +
+                "Commands: add <item> to <room> (item may be a door/window/stairs/structure); remove <item>; design <room>; add room <name> (bedroom, living room, kitchen, bathroom, office, corridor); add floor; flip doors outward|inward; flip door hinge; add partition wall; add label <text>; walls <color>; floor <color|wood|tile|carpet>; resize <room> <W>x<H> m; rotate <item>; clear items; clear all. " +
+                "Only add a CMD line when the user asks for an edit. " +
+                "Catalog items: $catalogList."
+            val messages = JSONArray()
+            messages.put(JSONObject().put("role", "system").put("content", system))
+            history.takeLast(10).forEach { m ->
+                messages.put(JSONObject().put("role", if (m.fromUser) "user" else "assistant").put("content", m.text))
+            }
+            messages.put(JSONObject().put("role", "user").put("content", input))
+            val body = JSONObject()
+                .put("model", settings.model.ifBlank { "gpt-4o-mini" })
+                .put("messages", messages)
+                .put("temperature", 0.4)
+            conn.outputStream.use { os ->
+                OutputStreamWriter(os, Charsets.UTF_8).use { it.write(body.toString()) }
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.let { s ->
+                BufferedReader(InputStreamReader(s, Charsets.UTF_8)).use { it.readText() }
+            } ?: ""
+            conn.disconnect()
+            if (code !in 200..299) {
+                val apiMsg = try {
+                    JSONObject(text).optJSONObject("error")?.optString("message")
+                } catch (_: Exception) { null }
+                val detail = apiMsg?.takeIf { it.isNotBlank() } ?: text.take(220)
+                return@withContext CloudResult(error = "HTTP $code${if (detail.isNotBlank()) ": $detail" else ""}")
+            }
+            val json = JSONObject(text)
+            val choices = json.optJSONArray("choices") ?: return@withContext CloudResult(error = "Response had no choices")
+            val first = choices.optJSONObject(0) ?: return@withContext CloudResult(error = "Response had no choices")
+            val msgObj = first.optJSONObject("message") ?: return@withContext CloudResult(error = "Response had no message")
+            val content = msgObj.optString("content", "")
+            if (content.isBlank()) CloudResult(error = "Model returned an empty message")
+            else CloudResult(text = content)
+        } catch (e: Exception) {
+            CloudResult(error = e.message ?: e.javaClass.simpleName)
+        }
+    }
+}

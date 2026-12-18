@@ -1,0 +1,141 @@
+# Smart AI Floor Planner — Store Listing Pack
+
+## App identity
+- **App name:** Smart AI Floor Planner (22 characters — fits Play/Indus 30-char title limit)
+- **Package:** com.smartaifloorplanner.app
+- **Version:** 1.0.0 (versionCode 1)
+- **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
+- **Price:** Free
+- **Contains ads:** No
+- **In-app purchases:** No
+- **Accounts / login:** None
+- **Minimum Android:** 7.0 (API 24)
+- **Target Android:** API 37
+- **Permissions:** INTERNET only
+- **Contact email:** dethlive@gmail.com
+- **Privacy Policy URL:** **https://binoy6969.github.io/Binoy6969/** (live)
+
+## Short description (max 80 characters)
+Design AI floor plans, 3D rooms, doors, windows, PDF export — 100% free.
+
+## Full description
+Smart AI Floor Planner is a free, offline-first home and floor plan design app. Draw rooms, resize walls, place doors and windows, furnish every room from a huge catalog, view your home in 3D, and export PDF/PNG/OBJ/CSV plans — with no ads, no subscriptions and no paywalls.
+
+**2D FLOOR PLANS**
+• Draw rooms by dragging on the plan
+• Resize any room from corner/edge handles or exact measurements
+• Move rooms together with furniture inside
+• Multi-floor support: add, duplicate and delete storeys
+• Set storey height and wall thickness/thickness in project settings
+• Measurement units: metres, centimetres, feet, inches
+
+**DOORS, WINDOWS & PARTITIONS**
+• Add doors, double doors, sliding doors, windows, arches and passageways
+• Flip doors to swing inward or outward
+• Change single-door hinge side
+• Resize doors and windows from both ends on the plan
+• Draw CAD partition walls and resize them from either endpoint
+• Every room wall, partition and opening shows dimensions on the plan
+
+**FURNITURE & STRUCTURES**
+• Large catalog: living, bedroom, kitchen, bathroom, office, outdoor, decor and structure items
+• Structures include stairs, railing, ceiling beam, elevator, fireplace, arch and passageway
+• All catalog items can be resized (width, depth, height) and rotated
+• Drag corner handles to resize, orange handle to rotate, or type exact values
+• Corridor, bathroom and other smart room presets with automatic furnishing
+
+**SMART AI ASSISTANT**
+• Built-in offline assistant — free and works without internet
+• Commands: design rooms, add/remove furniture, add corridors, bathrooms, floors, doors, windows, stairs, partition walls and labels
+• Flip door swings, change wall/floor colours, resize rooms
+• Advanced colour names (teal, navy, coral, sage, mustard, peach and more)
+• Optional cloud AI with your own key: OpenAI, OpenRouter, Groq, local Ollama or any OpenAI-compatible provider
+• Cloud AI is off by default; your API key is encrypted on-device
+
+**3D VIEW & RENDERS**
+• Real-time 3D view of all floors
+• Orbit and pinch-zoom
+• Save 3D renders as PNG for free
+
+**EXPORTS — ALL FREE**
+• Multi-page PDF plan (one A4 page per floor) saved to Downloads or shared
+• Floor plan PNG for one floor or all floors
+• 3D OBJ model export
+• CSV of rooms, walls, openings and items
+• Project JSON backup/share
+
+**PRIVACY**
+• No account, no ads, no analytics
+• Projects stay on your device
+• Only INTERNET permission for optional cloud AI
+
+## Store graphics prepared in this folder
+- `play-icon-512.png` — 512×512 store icon
+- `app-icon-1024.png` — 1024×1024 master icon
+- `feature-graphic-1024x500.png` — feature graphic
+- `screenshots/01_ai_floor_plans.png` … `screenshots/04_3d_and_pdf_export.png` — 1080×1920 marketing previews
+
+### Real device screenshots (9)
+Captured from the installed release build. Titles and captions for each are in
+**`SCREENSHOTS.md`**.
+
+| # | File | Title | Caption |
+|---|---|---|---|
+| 1 | `real/01_home_templates.png` | Start in seconds | Pick a template, load a ready-made gallery plan, or start blank — all free, no account needed. |
+| 2 | `real/02_catalog_64_items.png` | 64-item catalog, all free | Every sofa, table, bed, door and window is free — sized in real feet and inches. |
+| 3 | `real/03_gallery_designs.png` | 6 ready-made plans | Studio loft to two-storey duplex — load a complete plan in one tap and edit everything. |
+| 4 | `real/04_ai_assistant.png` | Design by asking | "Design my living room", "Add a window to the bedroom", "Paint the walls blue" — the AI does it on the plan. |
+| 5 | `real/05_export_menu.png` | Free exports, no paywall | PDF, PNG plans, 3D render PNG, OBJ model, CSV and project JSON — no watermark, no purchase. |
+| 6 | `real/06_room_dimensions.png` | Measurements on every wall | Walls, doors and openings show live dimensions and room area — 17.06 ft × 14.44 ft, 246.3 ft². |
+| 7 | `real/07_multi_room_labels.png` | Rooms, labels & partitions | Split rooms with CAD partition walls, name every space, and see each room's area instantly. |
+| 8 | `real/08_family_flat_7_rooms.png` | Whole-home planning | A complete 7-room family flat — living, dining, kitchen, master bedroom, kids room, bath and hall. |
+| 9 | `real/09_3d_view.png` | Walk the plan in 3D | Drag to orbit, pinch to zoom, see all floors — then save the render as a free PNG. |
+
+Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
+1080×1920 if you want uniform sizes.
+
+## Data safety declaration (guidance)
+- Does your app collect or share any of the required user data types? **No** (developer does not operate a server, no analytics, no ads).
+- Data is processed ephemerally? Not applicable / No collection.
+- Data stored on device only: projects, preferences, optional AI settings.
+- Optional third-party AI: when the user enables cloud AI and enters their own API key, user-entered prompts and a project summary are transmitted directly to the third-party AI provider chosen by the user. Disclose this clearly in Data Safety notes / privacy policy.
+- Data encrypted in transit: Yes for remote providers (HTTPS). Local Ollama on localhost may use HTTP.
+- Data deletion: user can delete projects in-app or uninstall app.
+- Security practices: API key encrypted using Android Keystore; backup and device transfer exclude AI settings.
+
+## Content rating questionnaire hints
+- Violence, sexual content, profanity, drugs, gambling, horror: None.
+- User-generated content / social features: No public sharing inside app (exports use system share sheet).
+- AI chat: user prompts go to optional third-party AI when enabled; app itself has no public feed. Content rating likely Everyone / 3+ / PEGI 3. Answer the dashboard accurately.
+
+## Target audience
+- General audience, 13+ recommended because of optional AI chat and account-free design tools. Not designed for children.
+
+## Permissions declaration
+- INTERNET: optional OpenAI-compatible cloud AI assistant.
+- No other dangerous permissions.
+
+## Pre-upload checklist
+- [x] Support email set to dethlive@gmail.com in privacy policy + listing.
+- [x] Privacy policy hosted publicly at https://binoy6969.github.io/Binoy6969/
+- [ ] Confirm app name/package availability during store submission (`com.smartaifloorplanner.app` cannot be changed after publishing).
+- [ ] Build release artifacts:
+  - `app/build/outputs/bundle/release/app-release.aab` (preferred if store accepts AAB)
+  - `app/build/outputs/apk/release/app-release.apk` (universal release APK)
+- [ ] Verify release APK is signed with `keystore/smart-ai-floor-planner-upload.jks` (CN=Smart AI Floor Planner), not Android Debug.
+- [ ] Verify release APK contains all 4 ABIs (arm64-v8a, armeabi-v7a, x86, x86_64) or upload AAB.
+- [ ] Install release APK on a real phone and complete full manual smoke test.
+- [x] Real-device screenshots captured (9) — titles/captions in `SCREENSHOTS.md`.
+- [ ] Upload icon 512×512, feature graphic 1024×500, the 9 real screenshots, privacy policy URL, descriptions.
+- [ ] Complete Data Safety, Content Rating, Ads, Target Audience declarations.
+- [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
+- [ ] After production rollout, increment `versionCode` for every future update.
+
+## Release notes (version 1.0.0)
+First release of Smart AI Floor Planner:
+- Free 2D floor plan editor with resizable rooms, partitions, doors, windows and passageways
+- Resize and rotate all catalog furniture and structures
+- Built-in offline AI assistant + optional OpenAI/OpenRouter/Groq/Ollama cloud AI
+- Multi-floor 3D view and renders
+- Free PDF, PNG, OBJ, CSV and JSON exports
+- No ads, no subscriptions, no account

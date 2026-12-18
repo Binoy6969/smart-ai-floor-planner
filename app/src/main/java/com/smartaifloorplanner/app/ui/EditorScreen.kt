@@ -1,0 +1,3017 @@
+package com.smartaifloorplanner.app.ui
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.smartaifloorplanner.app.ai.Assistant
+import com.smartaifloorplanner.app.ai.AssistantMessage
+import com.smartaifloorplanner.app.ai.AssistantReply
+import com.smartaifloorplanner.app.data.Catalog
+import com.smartaifloorplanner.app.data.CatalogItem
+import com.smartaifloorplanner.app.data.Exporter
+import com.smartaifloorplanner.app.data.FLOOR_COLORS
+import com.smartaifloorplanner.app.data.Furnish
+import com.smartaifloorplanner.app.data.usedFloorCount
+import com.smartaifloorplanner.app.data.PlanLabel
+import com.smartaifloorplanner.app.data.Partition
+import com.smartaifloorplanner.app.data.GalleryDesign
+import com.smartaifloorplanner.app.data.Gallery
+import com.smartaifloorplanner.app.data.LengthUnit
+import com.smartaifloorplanner.app.data.Opening
+import com.smartaifloorplanner.app.data.PlacedItem
+import com.smartaifloorplanner.app.data.Project
+import com.smartaifloorplanner.app.data.ProjectStore
+import com.smartaifloorplanner.app.data.Room
+import com.smartaifloorplanner.app.data.UnitPrefs
+import com.smartaifloorplanner.app.data.WALL_COLORS
+import com.smartaifloorplanner.app.data.areaM2
+import com.smartaifloorplanner.app.data.clampPos
+import com.smartaifloorplanner.app.data.fitContentsToRoom
+import com.smartaifloorplanner.app.data.floorRooms
+import com.smartaifloorplanner.app.data.floorPartitions
+import com.smartaifloorplanner.app.data.floorItems
+import com.smartaifloorplanner.app.data.formatArea
+import com.smartaifloorplanner.app.data.formatLen
+import com.smartaifloorplanner.app.data.formatLenShort
+import com.smartaifloorplanner.app.data.openingsInRoom
+import com.smartaifloorplanner.app.data.parseLenToCm
+import com.smartaifloorplanner.app.data.roomOf
+import com.smartaifloorplanner.app.gl.SceneView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.round
+
+private val FLOOR_TYPES = listOf("Wood", "Tile", "Carpet", "Concrete")
+private val OPENING_COLORS = listOf(
+    0xFF8D6E63.toInt(), 0xFFECEFF1.toInt(), 0xFF546E7A.toInt(),
+    0xFF37474F.toInt(), 0xFFB3E5FC.toInt(), 0xFFFFF9C4.toInt(), 0xFF81C784.toInt(),
+    0xFFEF5350.toInt(), 0xFFFFB74D.toInt(), 0xFFFFD54F.toInt(), 0xFF4DB6AC.toInt(),
+    0xFF64B5F6.toInt(), 0xFF9575CD.toInt(), 0xFFF06292.toInt(), 0xFFA1887F.toInt()
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditorScreen(
+    initialProject: Project,
+    store: ProjectStore,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var project by remember { mutableStateOf(initialProject) }
+    var undoStack by remember { mutableStateOf(listOf<Project>()) }
+    var redoStack by remember { mutableStateOf(listOf<Project>()) }
+    var lastCoalesce by remember { mutableStateOf<String?>(null) }
+    var is3D by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf(EditorMode.Select) }
+    var activeFloor by remember { mutableStateOf(0) }
+    var fitTick by remember { mutableStateOf(0) }
+    var pendingOpening by remember { mutableStateOf<CatalogItem?>(null) }
+    var selectedItemId by remember { mutableStateOf<String?>(null) }
+    var selectedRoomId by remember { mutableStateOf<String?>(null) }
+    var selectedOpeningId by remember { mutableStateOf<String?>(null) }
+    var selectedPartitionId by remember { mutableStateOf<String?>(null) }
+    var selectedLabelId by remember { mutableStateOf<String?>(null) }
+    var catalogOpen by remember { mutableStateOf(false) }
+    var catalogCategory by remember { mutableStateOf("All") }
+    var galleryOpen by remember { mutableStateOf(false) }
+    var floorSheetOpen by remember { mutableStateOf(false) }
+    var aiOpen by remember { mutableStateOf(false) }
+    var roomEditOpen by remember { mutableStateOf(false) }
+    var itemEditOpen by remember { mutableStateOf(false) }
+    var openingEditOpen by remember { mutableStateOf(false) }
+    var partitionEditOpen by remember { mutableStateOf(false) }
+    var labelEditOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var helpOpen by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var messages by remember { mutableStateOf(listOf<AssistantMessage>()) }
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiInput by remember { mutableStateOf("") }
+    var sceneView by remember { mutableStateOf<SceneView?>(null) }
+    var unit by remember { mutableStateOf(UnitPrefs.load(context)) }
+    var autoRender by remember { mutableStateOf(false) }
+
+    val assistant = remember { Assistant(context.applicationContext) }
+
+    fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+
+    fun commit(p: Project, coalesce: String? = null) {
+        val stamped = if (p.updatedAt != project.updatedAt || coalesce != null) p.copy(updatedAt = System.currentTimeMillis()) else p
+        if (coalesce == null || coalesce != lastCoalesce) {
+            undoStack = (undoStack + project).takeLast(80)
+            redoStack = emptyList()
+        }
+        lastCoalesce = coalesce
+        project = stamped
+    }
+
+    fun undo() {
+        val prev = undoStack.lastOrNull() ?: return
+        undoStack = undoStack.dropLast(1)
+        redoStack = redoStack + project
+        lastCoalesce = null
+        project = prev
+        fitTick++
+    }
+
+    fun redo() {
+        val next = redoStack.lastOrNull() ?: return
+        redoStack = redoStack.dropLast(1)
+        undoStack = undoStack + project
+        lastCoalesce = null
+        project = next
+        fitTick++
+    }
+
+    fun clearSelection() {
+        selectedItemId = null
+        selectedRoomId = null
+        selectedOpeningId = null
+        selectedPartitionId = null
+        selectedLabelId = null
+    }
+
+    fun setUnit(u: LengthUnit) {
+        unit = u
+        UnitPrefs.save(context, u)
+    }
+
+    LaunchedEffect(project) {
+        withContext(Dispatchers.IO) { store.upsert(project) }
+        val maxFloor = project.usedFloorCount() - 1
+        if (activeFloor > maxFloor) {
+            activeFloor = maxFloor.coerceAtLeast(0)
+            clearSelection()
+            pendingOpening = null
+            fitTick++
+        }
+        if (selectedItemId != null && project.items.none { it.id == selectedItemId }) {
+            selectedItemId = null
+            itemEditOpen = false
+        }
+        if (selectedRoomId != null && project.rooms.none { it.id == selectedRoomId }) selectedRoomId = null
+        if (selectedOpeningId != null && project.openings.none { it.id == selectedOpeningId }) selectedOpeningId = null
+        if (selectedPartitionId != null && project.partitions.none { it.id == selectedPartitionId }) {
+            selectedPartitionId = null
+            partitionEditOpen = false
+        }
+        if (selectedLabelId != null && project.labels.none { it.id == selectedLabelId }) {
+            selectedLabelId = null
+            labelEditOpen = false
+        }
+    }
+
+    BackHandler {
+        when {
+            pendingOpening != null -> pendingOpening = null
+            mode != EditorMode.Select -> {
+                mode = EditorMode.Select
+                clearSelection()
+            }
+            else -> onClose()
+        }
+    }
+
+    val selectedItem = project.items.firstOrNull { it.id == selectedItemId }
+    val selectedRoom = project.rooms.firstOrNull { it.id == selectedRoomId }
+    val selectedOpening = project.openings.firstOrNull { it.id == selectedOpeningId }
+    val selectedPartition = project.partitions.firstOrNull { it.id == selectedPartitionId }
+    val selectedLabel = project.labels.firstOrNull { it.id == selectedLabelId }
+    val floorsN = project.usedFloorCount()
+    val floorRooms = project.rooms.filter { it.floor == activeFloor }
+
+    fun addFromCatalog(c: CatalogItem) {
+        if (c.isOpening) {
+            pendingOpening = c
+            mode = EditorMode.Select
+            clearSelection()
+            catalogOpen = false
+            is3D = false
+            toast("Tap a wall on Floor ${activeFloor + 1} to place ${c.name}")
+            return
+        }
+        var p = project
+        var room: Room? = selectedRoomId?.let { id -> p.rooms.firstOrNull { it.id == id && it.floor == activeFloor } }
+            ?: p.rooms.lastOrNull { it.floor == activeFloor }
+        if (room == null) {
+            val nr = Room(name = "Room 1", x = 0f, y = 0f, w = 460f, h = 420f, floor = activeFloor)
+            p = p.copy(
+                rooms = p.rooms + nr,
+                openings = p.openings + Furnish.defaultOpenings(nr, "living"),
+                floorCount = maxOf(p.floorCount, activeFloor + 1)
+            )
+            room = nr
+        }
+        val r = room
+        val nearby = p.items.count { it.floor == activeFloor && abs(it.x - r.cx) < 60f && abs(it.y - r.cy) < 60f }
+        val shift = nearby * 25f
+        val made = Furnish.makeItem(c.id, r.cx + shift, r.cy + shift, 0f) ?: return
+        val item = made.copy(floor = activeFloor)
+        commit(p.copy(items = p.items + item))
+        selectedItemId = item.id
+        selectedRoomId = null
+        selectedOpeningId = null
+        selectedPartitionId = null
+        selectedLabelId = null
+        catalogOpen = false
+        is3D = false
+        mode = EditorMode.Select
+        pendingOpening = null
+        toast("Placed ${c.name} on Floor ${activeFloor + 1}")
+    }
+
+    fun placeOpening(roomId: String, wall: Int, pos: Float) {
+        val c = pendingOpening ?: return
+        val room = project.rooms.firstOrNull { it.id == roomId } ?: return
+        val o = Furnish.makeOpening(room, c.id, wall, pos) ?: return
+        if (room.floor != activeFloor) activeFloor = room.floor
+        commit(project.copy(openings = project.openings + o))
+        selectedOpeningId = o.id
+        selectedRoomId = null
+        selectedItemId = null
+        selectedPartitionId = null
+        selectedLabelId = null
+    }
+
+    fun deleteRoom(room: Room) {
+        commit(
+            project.copy(
+                rooms = project.rooms.filterNot { it.id == room.id },
+                items = project.items.filterNot {
+                    it.floor == room.floor && it.x >= room.x && it.x <= room.x + room.w && it.y >= room.y && it.y <= room.y + room.h
+                },
+                openings = project.openings.filterNot { it.roomId == room.id }
+            )
+        )
+        selectedRoomId = null
+        roomEditOpen = false
+    }
+
+    fun duplicateRoom(room: Room): Room {
+        val copy = room.copy(
+            id = UUID.randomUUID().toString(),
+            name = "${room.name} copy",
+            x = room.x + room.w + 60f,
+            y = room.y
+        )
+        val newItems = project.items.filter {
+            it.floor == room.floor && it.x >= room.x && it.x <= room.x + room.w && it.y >= room.y && it.y <= room.y + room.h
+        }.map { it.copy(id = UUID.randomUUID().toString(), x = it.x + copy.x - room.x, y = it.y + copy.y - room.y, floor = copy.floor) }
+        val newOpenings = project.openings.filter { it.roomId == room.id }
+            .map { it.copy(id = UUID.randomUUID().toString(), roomId = copy.id) }
+        commit(project.copy(rooms = project.rooms + copy, items = project.items + newItems, openings = project.openings + newOpenings))
+        selectedRoomId = copy.id
+        selectedItemId = null
+        selectedOpeningId = null
+        selectedPartitionId = null
+        selectedLabelId = null
+        return copy
+    }
+
+    fun autoFurnish(room: Room) {
+        val insideIds = project.items.filter {
+            it.floor == room.floor && it.x >= room.x && it.x <= room.x + room.w && it.y >= room.y && it.y <= room.y + room.h
+        }.map { it.id }.toSet()
+        val style = Furnish.styleForName(room.name)
+        val added = Furnish.designRoom(room, style).map { it.copy(floor = room.floor) }
+        var p = project.copy(items = project.items.filterNot { it.id in insideIds } + added)
+        if (project.openings.none { it.roomId == room.id }) {
+            p = p.copy(openings = p.openings + Furnish.defaultOpenings(room, style))
+        }
+        commit(p)
+        toast("✨ Furnished ${room.name} with ${added.size} pieces")
+    }
+
+    // ---------------------------------------------------------------- floors
+
+    fun setFloor(f: Int) {
+        activeFloor = f.coerceIn(0, project.usedFloorCount() - 1)
+        clearSelection()
+        pendingOpening = null
+        mode = EditorMode.Select
+        floorSheetOpen = false
+        fitTick++
+        if (is3D) sceneView = null
+    }
+
+    fun addFloor() {
+        val nf = project.usedFloorCount()
+        commit(project.copy(floorCount = nf + 1))
+        activeFloor = nf
+        mode = EditorMode.Select
+        pendingOpening = null
+        clearSelection()
+        floorSheetOpen = false
+        fitTick++
+        toast("Added Floor ${nf + 1} — draw rooms or copy the floor below")
+    }
+
+    fun duplicateFloor() {
+        val from = activeFloor
+        val nf = project.usedFloorCount()
+        val idMap = mutableMapOf<String, String>()
+        val newRooms = project.rooms.filter { it.floor == from }.map { r ->
+            val nid = UUID.randomUUID().toString()
+            idMap[r.id] = nid
+            r.copy(id = nid, floor = nf)
+        }
+        val newItems = project.items.filter { it.floor == from }.map { it.copy(id = UUID.randomUUID().toString(), floor = nf) }
+        val newOpenings = project.openings.filter { idMap.containsKey(it.roomId) }
+            .map { it.copy(id = UUID.randomUUID().toString(), roomId = idMap[it.roomId]!!) }
+        val newParts = project.partitions.filter { it.floor == from }.map { it.copy(id = UUID.randomUUID().toString(), floor = nf) }
+        val newLabels = project.labels.filter { it.floor == from }.map { it.copy(id = UUID.randomUUID().toString(), floor = nf) }
+        commit(
+            project.copy(
+                floorCount = nf + 1,
+                rooms = project.rooms + newRooms,
+                items = project.items + newItems,
+                openings = project.openings + newOpenings,
+                partitions = project.partitions + newParts,
+                labels = project.labels + newLabels
+            )
+        )
+        activeFloor = nf
+        mode = EditorMode.Select
+        pendingOpening = null
+        clearSelection()
+        floorSheetOpen = false
+        fitTick++
+        toast("Copied Floor ${from + 1} → Floor ${nf + 1}")
+    }
+
+    fun deleteFloor() {
+        val target = activeFloor
+        if (project.usedFloorCount() <= 1) {
+            toast("A project needs at least one floor")
+            return
+        }
+        val roomIds = project.rooms.filter { it.floor == target }.map { it.id }.toSet()
+        val updated = project.copy(
+            rooms = project.rooms.filterNot { it.floor == target }.map { if (it.floor > target) it.copy(floor = it.floor - 1) else it },
+            items = project.items.filterNot { it.floor == target }.map { if (it.floor > target) it.copy(floor = it.floor - 1) else it },
+            openings = project.openings.filterNot { it.roomId in roomIds },
+            partitions = project.partitions.filterNot { it.floor == target }.map { if (it.floor > target) it.copy(floor = it.floor - 1) else it },
+            labels = project.labels.filterNot { it.floor == target }.map { if (it.floor > target) it.copy(floor = it.floor - 1) else it },
+            floorCount = maxOf(1, project.usedFloorCount() - 1)
+        )
+        commit(updated)
+        activeFloor = (target - 1).coerceAtLeast(0).coerceAtMost(updated.floorCount - 1)
+        clearSelection()
+        floorSheetOpen = false
+        fitTick++
+        toast("Deleted Floor ${target + 1}")
+    }
+
+    // ---------------------------------------------------------------- CAD tools
+
+    fun addPartition(part: Partition) {
+        commit(project.copy(partitions = project.partitions + part))
+        val len = kotlin.math.hypot((part.x2 - part.x1).toDouble(), (part.y2 - part.y1).toDouble()).toFloat()
+        toast("🧱 Wall added (${formatLenShort(len, unit)}) — keep drawing or switch to Select")
+    }
+
+    fun movePartition(id: String, x1: Float, y1: Float, x2: Float, y2: Float) {
+        commit(
+            project.copy(partitions = project.partitions.map {
+                if (it.id == id) it.copy(x1 = x1, y1 = y1, x2 = x2, y2 = y2) else it
+            }),
+            coalesce = "move-partition:$id"
+        )
+    }
+
+    fun addLabel(label: PlanLabel) {
+        commit(project.copy(labels = project.labels + label))
+        selectedLabelId = label.id
+        selectedRoomId = null
+        selectedItemId = null
+        selectedOpeningId = null
+        selectedPartitionId = null
+        mode = EditorMode.Select
+        labelEditOpen = true
+    }
+
+    fun moveLabel(id: String, x: Float, y: Float) {
+        commit(
+            project.copy(labels = project.labels.map { if (it.id == id) it.copy(x = x, y = y) else it }),
+            coalesce = "move-label:$id"
+        )
+    }
+
+    fun rotatePartition90(p: Partition) {
+        val mx = (p.x1 + p.x2) / 2f
+        val my = (p.y1 + p.y2) / 2f
+        val dx = p.x2 - p.x1
+        val dy = p.y2 - p.y1
+        val n = p.copy(x1 = mx - dy / 2f, y1 = my + dx / 2f, x2 = mx + dy / 2f, y2 = my - dx / 2f)
+        commit(project.copy(partitions = project.partitions.map { if (it.id == p.id) n else it }))
+    }
+
+    fun deletePartition(id: String) {
+        commit(project.copy(partitions = project.partitions.filterNot { it.id == id }))
+        selectedPartitionId = null
+        partitionEditOpen = false
+    }
+
+    fun deleteLabel(id: String) {
+        commit(project.copy(labels = project.labels.filterNot { it.id == id }))
+        selectedLabelId = null
+        labelEditOpen = false
+    }
+
+    // ---------------------------------------------------------------- gallery
+
+    fun loadGallery(design: GalleryDesign) {
+        val built = Gallery.build(design)
+        commit(built.copy(id = project.id, updatedAt = System.currentTimeMillis()))
+        activeFloor = 0
+        clearSelection()
+        pendingOpening = null
+        mode = EditorMode.Select
+        is3D = false
+        sceneView = null
+        galleryOpen = false
+        menuOpen = false
+        fitTick++
+        toast("🖼️ Loaded ${design.name} (${built.usedFloorCount()} floor(s)) — undo ↶ restores your plan")
+    }
+
+    // ---------------------------------------------------------------- AI
+
+    fun sendAi(raw: String) {
+        val text = raw.trim()
+        if (text.isEmpty() || aiBusy) return
+        val history = messages
+        val base = project
+        messages = messages + AssistantMessage(true, text)
+        aiInput = ""
+        aiBusy = true
+        scope.launch {
+            val reply: AssistantReply = try {
+                withContext(Dispatchers.Default) { assistant.respond(base, history, text) }
+            } catch (e: Exception) {
+                AssistantReply("Something went wrong: ${e.message}", base)
+            }
+            messages = messages + AssistantMessage(false, reply.text)
+            if (reply.project != base) {
+                if (project == base) {
+                    commit(reply.project)
+                    clearSelection()
+                    pendingOpening = null
+                    fitTick++
+                } else {
+                    messages = messages + AssistantMessage(
+                        false,
+                        "⚠️ Your plan changed while I was working, so I did not apply those plan edits. Please send the command again."
+                    )
+                }
+            }
+            aiBusy = false
+        }
+    }
+
+    // ---------------------------------------------------------------- exports
+
+    fun doExport(kind: String) {
+        menuOpen = false
+        scope.launch {
+            try {
+                when (kind) {
+                    "plan_png" -> {
+                        val fl = activeFloor
+                        val bmp = withContext(Dispatchers.Default) { Exporter.planBitmap(project, unit, fl) }
+                        val path = withContext(Dispatchers.IO) {
+                            Exporter.saveBitmapToPictures(context, bmp, project.name + "_F" + (fl + 1))
+                        }
+                        toast("✅ Floor ${fl + 1} plan saved for free: $path")
+                    }
+                    "plan_png_all" -> {
+                        val count = project.usedFloorCount()
+                        var lastPath = ""
+                        withContext(Dispatchers.Default) {
+                            for (fl in 0 until count) {
+                                val bmp = Exporter.planBitmap(project, unit, fl)
+                                lastPath = Exporter.saveBitmapToPictures(context, bmp, project.name + "_F" + (fl + 1))
+                            }
+                        }
+                        toast("✅ Saved $count floor plan(s) for free: $lastPath")
+                    }
+                    "plan_share" -> {
+                        val fl = activeFloor
+                        val bmp = withContext(Dispatchers.Default) { Exporter.planBitmap(project, unit, fl) }
+                        val file = withContext(Dispatchers.IO) {
+                            Exporter.saveBitmapFile(context, bmp, safeFile(project.name) + "_Floor" + (fl + 1) + "_plan.png")
+                        }
+                        Exporter.shareFile(context, file, "image/png", "Share floor plan")
+                    }
+                    "obj" -> {
+                        val file = withContext(Dispatchers.IO) {
+                            Exporter.writeExportFile(context, safeFile(project.name) + "_3d.obj", Exporter.toObj(project))
+                        }
+                        Exporter.shareFile(context, file, "text/plain", "Share 3D OBJ model")
+                    }
+                    "csv" -> {
+                        val file = withContext(Dispatchers.IO) {
+                            Exporter.writeExportFile(context, safeFile(project.name) + ".csv", Exporter.toCsv(project, unit))
+                        }
+                        Exporter.shareFile(context, file, "text/csv", "Share CSV")
+                    }
+                    "project" -> {
+                        val file = withContext(Dispatchers.IO) {
+                            Exporter.writeExportFile(context, safeFile(project.name) + ".smartaifloorplanner.json", Exporter.projectFileJson(project))
+                        }
+                        Exporter.shareFile(context, file, "application/json", "Share Smart AI Floor Planner project")
+                    }
+                    "pdf_save" -> {
+                        val path = withContext(Dispatchers.IO) {
+                            Exporter.savePdfToDownloads(context, project, unit, project.name)
+                        }
+                        if (path.startsWith("Could not")) toast("⚠️ $path") else toast("✅ PDF saved (all floors): $path")
+                    }
+                    "pdf_share" -> {
+                        val file = withContext(Dispatchers.IO) {
+                            Exporter.pdfFile(context, project, unit, project.name)
+                        }
+                        Exporter.shareFile(context, file, "application/pdf", "Share floor plan PDF")
+                    }
+                    "clear" -> {
+                        commit(
+                            project.copy(
+                                rooms = emptyList(), items = emptyList(), openings = emptyList(),
+                                partitions = emptyList(), labels = emptyList(), floorCount = 1
+                            )
+                        )
+                        activeFloor = 0
+                        clearSelection()
+                        pendingOpening = null
+                        fitTick++
+                        toast("Cleared the plan")
+                    }
+                }
+            } catch (e: Exception) {
+                toast("Export failed: ${e.message}")
+            }
+        }
+    }
+
+    fun renderNow() {
+        val view = sceneView
+        if (view == null) {
+            autoRender = true
+            is3D = true
+            toast("Opening 3D view — the render will save automatically")
+            return
+        }
+        view.renderer.requestScreenshot { bmp ->
+            if (bmp == null) {
+                toast("Render failed, try again")
+            } else {
+                scope.launch {
+                    val path = withContext(Dispatchers.IO) { Exporter.saveBitmapToPictures(context, bmp, project.name + "_3d") }
+                    toast("✅ 3D render saved for free: $path")
+                }
+            }
+        }
+        view.requestRender()
+    }
+
+    LaunchedEffect(is3D, sceneView, autoRender) {
+        if (autoRender && is3D && sceneView != null) {
+            autoRender = false
+            renderNow()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color(0xFFE8EEFF),
+                    titleContentColor = Color(0xFF122A66),
+                    navigationIconContentColor = Color(0xFF122A66),
+                    actionIconContentColor = Color(0xFF122A66)
+                ),
+                title = {
+                    Column {
+                        Text(
+                            project.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp
+                        )
+                        Text(
+                            "$floorsN floor(s) • ${project.rooms.size} rooms • ${formatArea(project.areaM2(), unit)} • ${project.items.size} items",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF44557A),
+                            maxLines = 1
+                        )
+                    }
+                },
+                navigationIcon = {
+                    TextButton(onClick = onClose) { Text("←", fontSize = 20.sp) }
+                },
+                actions = {
+                    if (!is3D) {
+                        TextButton(onClick = { undo() }, enabled = undoStack.isNotEmpty()) { Text("↶", fontSize = 18.sp) }
+                        TextButton(onClick = { redo() }, enabled = redoStack.isNotEmpty()) { Text("↷", fontSize = 18.sp) }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable {
+                            is3D = !is3D
+                            sceneView = null
+                            pendingOpening = null
+                            autoRender = false
+                            clearSelection()
+                        }
+                    ) {
+                        Text(
+                            if (is3D) "2D" else "3D",
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            fontSize = 13.sp
+                        )
+                    }
+                    TextButton(onClick = { aiOpen = true }) { Text("✨ AI") }
+                    Box {
+                        TextButton(onClick = { menuOpen = true }) { Text("⋮", fontSize = 20.sp) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            MenuHeader("🎨 Design & planning")
+                            DropdownMenuItem(
+                                text = { Text("🖼️ Gallery designs") },
+                                onClick = { menuOpen = false; galleryOpen = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("🏢 Floors & storey height") },
+                                onClick = { menuOpen = false; floorSheetOpen = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("🚶 Add passageway") },
+                                onClick = {
+                                    menuOpen = false
+                                    val c = Catalog.find("passageway")
+                                    if (c != null) addFromCatalog(c) else toast("Passageway unavailable")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("⚙️ Project settings & units") },
+                                onClick = { menuOpen = false; settingsOpen = true }
+                            )
+                            MenuHeader("📄 Save PDF")
+                            DropdownMenuItem(
+                                text = { Text("📄 Save PDF — all floors (free)") },
+                                onClick = { doExport("pdf_save") }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("📤 Share PDF — all floors (free)") },
+                                onClick = { doExport("pdf_share") }
+                            )
+                            MenuHeader("🖼️ Images & 3D render")
+                            DropdownMenuItem(
+                                text = { Text("🖼 Save Floor ${activeFloor + 1} plan PNG (free)") },
+                                onClick = { doExport("plan_png") }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("🗂 Save all floors PNG (free)") },
+                                onClick = { doExport("plan_png_all") }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("📤 Share floor plan PNG") },
+                                onClick = { doExport("plan_share") }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("📷 Save 3D render PNG (free)") },
+                                onClick = {
+                                    menuOpen = false
+                                    sceneView = null
+                                    is3D = true
+                                    autoRender = true
+                                    clearSelection()
+                                    pendingOpening = null
+                                }
+                            )
+                            MenuHeader("📦 Data exports & project")
+                            DropdownMenuItem(
+                                text = { Text("🧊 Export 3D model (.obj, all floors)") },
+                                onClick = { doExport("obj") }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("📊 Export CSV (rooms, walls, openings, items)") },
+                                onClick = { doExport("csv") }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("📁 Share project file (.json)") },
+                                onClick = { doExport("project") }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("🧹 Clear plan") },
+                                onClick = { menuOpen = false; confirmClear = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("❓ Help & guide") },
+                                onClick = { menuOpen = false; helpOpen = true }
+                            )
+                        }
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            if (is3D) {
+                Scene3D(
+                    project = project,
+                    onViewReady = { sceneView = it },
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    tonalElevation = 4.dp,
+                    shadowElevation = 4.dp
+                ) {
+                    TextButton(onClick = { renderNow() }) { Text("📷 Render 3D") }
+                }
+
+                if (floorsN > 1) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(12.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        tonalElevation = 3.dp
+                    ) {
+                        Text(
+                            "🏢 $floorsN floors • ${formatLenShort(project.floorHeight, unit)} storey",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(12.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    tonalElevation = 3.dp
+                ) {
+                    Text(
+                        "Drag to orbit  •  Pinch to zoom  •  All floors 3D  •  Render saves a free PNG",
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            } else {
+                PlanCanvas(
+                    project = project,
+                    unit = unit,
+                    activeFloor = activeFloor,
+                    mode = mode,
+                    pendingOpening = pendingOpening,
+                    selectedItemId = selectedItemId,
+                    selectedRoomId = selectedRoomId,
+                    selectedOpeningId = selectedOpeningId,
+                    selectedPartitionId = selectedPartitionId,
+                    selectedLabelId = selectedLabelId,
+                    onSelectItem = { selectedItemId = it },
+                    onSelectRoom = { selectedRoomId = it },
+                    onSelectOpening = { selectedOpeningId = it },
+                    onSelectPartition = { selectedPartitionId = it },
+                    onSelectLabel = { selectedLabelId = it },
+                    onAddRoom = { room ->
+                        val r = room.copy(floor = activeFloor)
+                        val openings = Furnish.defaultOpenings(r, Furnish.styleForName(r.name))
+                        commit(
+                            project.copy(
+                                rooms = project.rooms + r,
+                                openings = project.openings + openings,
+                                floorCount = maxOf(project.floorCount, activeFloor + 1)
+                            )
+                        )
+                        selectedRoomId = r.id
+                        selectedItemId = null
+                        selectedOpeningId = null
+                        selectedPartitionId = null
+                        selectedLabelId = null
+                        mode = EditorMode.Select
+                    },
+                    onMoveItem = { id, x, y ->
+                        commit(
+                            project.copy(items = project.items.map { if (it.id == id) it.copy(x = x, y = y) else it }),
+                            coalesce = "move-item:$id"
+                        )
+                    },
+                    onResizeItem = { id, x, y, w, d ->
+                        commit(
+                            project.copy(items = project.items.map {
+                                if (it.id == id) it.copy(x = x, y = y, w = w, d = d) else it
+                            }),
+                            coalesce = "resize-item:$id"
+                        )
+                    },
+                    onRotateItem = { id, rot ->
+                        commit(
+                            project.copy(items = project.items.map {
+                                if (it.id == id) it.copy(rotation = rot) else it
+                            }),
+                            coalesce = "rotate-item:$id"
+                        )
+                    },
+                    onMoveRoom = { id, newX, newY ->
+                        val room = project.rooms.firstOrNull { it.id == id }
+                        if (room != null) {
+                            val dx = newX - room.x
+                            val dy = newY - room.y
+                            if (dx != 0f || dy != 0f) {
+                                val movedItems = project.items.map { it0 ->
+                                    val inside = it0.floor == room.floor &&
+                                        it0.x >= room.x && it0.x <= room.x + room.w &&
+                                        it0.y >= room.y && it0.y <= room.y + room.h
+                                    if (inside) it0.copy(x = it0.x + dx, y = it0.y + dy) else it0
+                                }
+                                commit(
+                                    project.copy(
+                                        rooms = project.rooms.map { if (it.id == id) it.copy(x = newX, y = newY) else it },
+                                        items = movedItems
+                                    ),
+                                    coalesce = "move-room:$id"
+                                )
+                            }
+                        }
+                    },
+                    onResizeRoom = { id, newRoom ->
+                        val old = project.rooms.firstOrNull { it.id == id }
+                        if (old != null) {
+                            val base = project.copy(rooms = project.rooms.map { if (it.id == id) newRoom else it })
+                            commit(base.fitContentsToRoom(id, old, newRoom), coalesce = "resize-room:$id")
+                        }
+                    },
+                    onMoveOpening = { id, wall, pos ->
+                        val room = project.rooms.firstOrNull { r -> r.id == project.openings.firstOrNull { it.id == id }?.roomId }
+                            ?: return@PlanCanvas
+                        commit(
+                            project.copy(openings = project.openings.map {
+                                if (it.id == id) it.copy(wall = wall, pos = clampPos(room, wall, it.width, pos)) else it
+                            }),
+                            coalesce = "move-opening:$id"
+                        )
+                    },
+                    onResizeOpening = { id, w, pos ->
+                        val op = project.openings.firstOrNull { it.id == id }
+                        val room = op?.let { project.roomOf(it) }
+                        if (op != null && room != null) {
+                            val nw = w.coerceIn(30f, maxOf(30f, room.wallLength(op.wall)))
+                            commit(
+                                project.copy(openings = project.openings.map {
+                                    if (it.id == id) it.copy(width = nw, pos = clampPos(room, op.wall, nw, pos)) else it
+                                }),
+                                coalesce = "resize-opening:$id"
+                            )
+                        }
+                    },
+                    onPlaceOpening = { roomId, wall, pos -> placeOpening(roomId, wall, pos) },
+                    onAddPartition = { addPartition(it) },
+                    onMovePartition = { id, x1, y1, x2, y2 -> movePartition(id, x1, y1, x2, y2) },
+                    onAddLabel = { addLabel(it) },
+                    onMoveLabel = { id, x, y -> moveLabel(id, x, y) },
+                    fitKey = fitTick,
+                    onInteract = { /* reserved for haptics */ },
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // top-left chips: measurement unit + floor switcher
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.clickable {
+                            val next = LengthUnit.entries[(LengthUnit.entries.indexOf(unit) + 1) % LengthUnit.entries.size]
+                            setUnit(next)
+                            toast("Units: ${next.label} (${next.short})")
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        tonalElevation = 3.dp,
+                        shadowElevation = 2.dp
+                    ) {
+                        Text(
+                            "📏 ${unit.short}",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Surface(
+                        modifier = Modifier.clickable { floorSheetOpen = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        tonalElevation = 3.dp,
+                        shadowElevation = 2.dp
+                    ) {
+                        Text(
+                            "🏢 F${activeFloor + 1}/$floorsN ▾",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                if (pendingOpening != null) {
+                    val po = pendingOpening!!
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 10.dp, start = 92.dp, end = 10.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        tonalElevation = 3.dp,
+                        shadowElevation = 3.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${po.emoji} Tap a wall to place ${po.name}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            TextButton(onClick = { pendingOpening = null }) { Text("Done") }
+                        }
+                    }
+                }
+
+                if (mode == EditorMode.Room) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 10.dp, start = 92.dp, end = 10.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            "✏️ Drag to draw a room on Floor ${activeFloor + 1} • two fingers pan/zoom",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                if (mode == EditorMode.Wall) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 10.dp, start = 92.dp, end = 10.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            "🧱 CAD wall: drag to draw a partition • snaps to 15° & 5 cm",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                if (mode == EditorMode.Label) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 10.dp, start = 92.dp, end = 10.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            "🏷️ Tap anywhere on the plan to add a text label",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                if (mode == EditorMode.Measure) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 10.dp, start = 92.dp, end = 10.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            "📏 Ruler: drag between two points to measure distance in ${unit.short}",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+
+                if (floorRooms.isEmpty() && mode == EditorMode.Select && pendingOpening == null) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 104.dp, start = 16.dp, end = 16.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        tonalElevation = 3.dp
+                    ) {
+                        Text(
+                            if (floorsN > 1)
+                                "Floor ${activeFloor + 1} is empty — tap ✏️ Room to draw rooms, 🧱 Wall for partitions, 📏 to measure, or open 🏢 to copy another floor."
+                            else
+                                "Tap ✏️ Room and drag on the grid to draw a room, 🧱 Wall for CAD partition walls, or open 🖼️ Gallery to load a ready-made home.",
+                            modifier = Modifier.padding(14.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                ) {
+                    if (mode == EditorMode.Select && pendingOpening == null) {
+                        when {
+                            selectedOpening != null -> {
+                                val room = project.roomOf(selectedOpening)
+                                OpeningPropertyBar(
+                                    opening = selectedOpening,
+                                    unit = unit,
+                                    wallName = Exporter.wallName(selectedOpening.wall),
+                                    roomName = (room?.name ?: "") + " · F" + ((room?.floor ?: 0) + 1),
+                                    onFlip = {
+                                        val flipped = !selectedOpening.flip
+                                        commit(project.copy(openings = project.openings.map {
+                                            if (it.id == selectedOpening.id) it.copy(flip = flipped) else it
+                                        }))
+                                        toast(if (flipped) "↔ Door now swings outward" else "↔ Door now swings inward")
+                                    },
+                                    onHingeFlip = {
+                                        val hinged = !selectedOpening.hingeFlip
+                                        commit(project.copy(openings = project.openings.map {
+                                            if (it.id == selectedOpening.id) it.copy(hingeFlip = hinged) else it
+                                        }))
+                                        toast("⇄ Moved the door hinge to the other side")
+                                    },
+                                    onEdit = { openingEditOpen = true },
+                                    onDelete = {
+                                        commit(project.copy(openings = project.openings.filterNot { it.id == selectedOpening.id }))
+                                        selectedOpeningId = null
+                                    }
+                                )
+                            }
+                            selectedItem != null -> {
+                                ItemPropertyBar(
+                                    item = selectedItem,
+                                    unit = unit,
+                                    onRotate = {
+                                        commit(project.copy(items = project.items.map {
+                                            if (it.id == selectedItem.id) it.copy(rotation = (it.rotation + 90f) % 360f) else it
+                                        }))
+                                    },
+                                    onDuplicate = {
+                                        val copy = selectedItem.copy(
+                                            id = UUID.randomUUID().toString(),
+                                            x = selectedItem.x + 30f,
+                                            y = selectedItem.y + 30f
+                                        )
+                                        commit(project.copy(items = project.items + copy))
+                                        selectedItemId = copy.id
+                                    },
+                                    onDelete = {
+                                        commit(project.copy(items = project.items.filterNot { it.id == selectedItem.id }))
+                                        selectedItemId = null
+                                    },
+                                    onColor = { c ->
+                                        commit(project.copy(items = project.items.map {
+                                            if (it.id == selectedItem.id) it.copy(color = c) else it
+                                        }))
+                                    },
+                                    onEdit = { itemEditOpen = true },
+                                    onScale = { f ->
+                                        val cur = project.items.firstOrNull { it.id == selectedItem.id } ?: selectedItem
+                                        val nw = (round(cur.w * f / 5f) * 5f).coerceIn(10f, 2000f)
+                                        val nd = (round(cur.d * f / 5f) * 5f).coerceIn(10f, 2000f)
+                                        val nh = (round(cur.h * f / 5f) * 5f).coerceIn(10f, 1000f)
+                                        commit(project.copy(items = project.items.map {
+                                            if (it.id == selectedItem.id) it.copy(w = nw, d = nd, h = nh) else it
+                                        }), coalesce = "scale-item:${selectedItem.id}")
+                                    }
+                                )
+                            }
+                            selectedPartition != null -> {
+                                PartitionPropertyBar(
+                                    partition = selectedPartition,
+                                    unit = unit,
+                                    onRotate = { rotatePartition90(selectedPartition) },
+                                    onEdit = { partitionEditOpen = true },
+                                    onDelete = { deletePartition(selectedPartition.id) }
+                                )
+                            }
+                            selectedLabel != null -> {
+                                LabelPropertyBar(
+                                    label = selectedLabel,
+                                    unit = unit,
+                                    onEdit = { labelEditOpen = true },
+                                    onDelete = { deleteLabel(selectedLabel.id) }
+                                )
+                            }
+                            selectedRoom != null -> {
+                                RoomPropertyBar(
+                                    room = selectedRoom,
+                                    unit = unit,
+                                    openingsCount = project.openingsInRoom(selectedRoom).size,
+                                    onWall = { c ->
+                                        commit(project.copy(rooms = project.rooms.map {
+                                            if (it.id == selectedRoom.id) it.copy(wallColor = c) else it
+                                        }))
+                                    },
+                                    onFloor = { c ->
+                                        commit(project.copy(rooms = project.rooms.map {
+                                            if (it.id == selectedRoom.id) it.copy(floorColor = c) else it
+                                        }))
+                                    },
+                                    onEdit = { roomEditOpen = true },
+                                    onDelete = { deleteRoom(selectedRoom) }
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                        tonalElevation = 4.dp,
+                        shadowElevation = 8.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ModeButton("☝\nSelect", mode == EditorMode.Select && pendingOpening == null, Modifier.width(62.dp)) {
+                                mode = EditorMode.Select
+                                pendingOpening = null
+                            }
+                            ModeButton("✏️\nRoom", mode == EditorMode.Room, Modifier.width(62.dp)) {
+                                mode = EditorMode.Room
+                                pendingOpening = null
+                                clearSelection()
+                            }
+                            ModeButton("🧱\nWall", mode == EditorMode.Wall, Modifier.width(62.dp)) {
+                                mode = EditorMode.Wall
+                                pendingOpening = null
+                                clearSelection()
+                                toast("Drag to draw a CAD partition wall")
+                            }
+                            ModeButton("🏷️\nLabel", mode == EditorMode.Label, Modifier.width(62.dp)) {
+                                mode = EditorMode.Label
+                                pendingOpening = null
+                                clearSelection()
+                                toast("Tap the plan to add a text label")
+                            }
+                            ModeButton("📏\nMeasure", mode == EditorMode.Measure, Modifier.width(62.dp)) {
+                                mode = EditorMode.Measure
+                                pendingOpening = null
+                                clearSelection()
+                                toast("Drag between two points to measure")
+                            }
+                            ModeButton("🚪\nDoor", pendingOpening?.openingKind == "door" || pendingOpening?.openingKind == "double" || pendingOpening?.openingKind == "sliding", Modifier.width(62.dp)) {
+                                pendingOpening = Catalog.find("door")
+                                mode = EditorMode.Select
+                                clearSelection()
+                                toast("Tap a wall to place a door")
+                            }
+                            ModeButton("🪟\nWindow", pendingOpening?.openingKind == "window", Modifier.width(62.dp)) {
+                                pendingOpening = Catalog.find("window")
+                                mode = EditorMode.Select
+                                clearSelection()
+                                toast("Tap a wall to place a window")
+                            }
+                            ModeButton("🪜\nStairs", false, Modifier.width(62.dp)) {
+                                val c = Catalog.find("stairs")
+                                if (c != null) addFromCatalog(c) else toast("Stairs unavailable")
+                            }
+                            ModeButton("🚶\nPassage", false, Modifier.width(66.dp)) {
+                                val c = Catalog.find("passageway")
+                                if (c != null) addFromCatalog(c) else toast("Passageway unavailable")
+                            }
+                            ModeButton("🛋️\nCatalog", catalogOpen, Modifier.width(62.dp)) {
+                                catalogCategory = "All"
+                                catalogOpen = true
+                            }
+                            ModeButton("🖼️\nGallery", galleryOpen, Modifier.width(62.dp)) {
+                                galleryOpen = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (catalogOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { catalogOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            CatalogSheet(unit = unit, initialCategory = catalogCategory, onPick = { addFromCatalog(it) })
+        }
+    }
+
+    if (galleryOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { galleryOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            GallerySheet(designs = Gallery.designs, unit = unit, onPick = { loadGallery(it) })
+        }
+    }
+
+    if (floorSheetOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { floorSheetOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            FloorManagerSheet(
+                project = project,
+                unit = unit,
+                activeFloor = activeFloor,
+                floorHeight = project.floorHeight,
+                onSelect = { setFloor(it) },
+                onAdd = { addFloor() },
+                onDuplicate = { duplicateFloor() },
+                onDelete = { deleteFloor() },
+                onFloorHeight = { h ->
+                    if (h != project.floorHeight) {
+                        commit(project.copy(floorHeight = h))
+                        toast("Storey height: ${formatLenShort(h, unit)}")
+                    }
+                }
+            )
+        }
+    }
+
+    if (aiOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { if (!aiBusy) aiOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            AiSheet(
+                messages = messages,
+                busy = aiBusy,
+                input = aiInput,
+                onInput = { aiInput = it },
+                onSend = { sendAi(it) }
+            )
+        }
+    }
+
+    if (roomEditOpen && selectedRoom != null) {
+        val roomNow = project.rooms.firstOrNull { it.id == selectedRoom.id }
+        if (roomNow == null) {
+            LaunchedEffect(Unit) { roomEditOpen = false }
+        } else {
+            ModalBottomSheet(
+                onDismissRequest = { roomEditOpen = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                RoomEditSheet(
+                    room = roomNow,
+                    unit = unit,
+                    openingsCount = project.openingsInRoom(roomNow).size,
+                    onApply = { edited ->
+                        val p = project.copy(rooms = project.rooms.map { if (it.id == roomNow.id) edited else it })
+                        commit(p.fitContentsToRoom(roomNow.id, roomNow, edited))
+                        roomEditOpen = false
+                    },
+                    onDesign = {
+                        autoFurnish(roomNow)
+                        roomEditOpen = false
+                    },
+                    onDuplicate = {
+                        duplicateRoom(project.rooms.firstOrNull { it.id == roomNow.id } ?: roomNow)
+                        roomEditOpen = false
+                    },
+                    onDelete = {
+                        val target = project.rooms.firstOrNull { it.id == roomNow.id } ?: roomNow
+                        deleteRoom(target)
+                    }
+                )
+            }
+        }
+    }
+
+    if (itemEditOpen && selectedItem != null) {
+        val itemNow = project.items.firstOrNull { it.id == selectedItem.id }
+        if (itemNow == null) {
+            LaunchedEffect(Unit) { itemEditOpen = false }
+        } else {
+            ModalBottomSheet(
+                onDismissRequest = { itemEditOpen = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                ItemEditSheet(
+                    item = itemNow,
+                    unit = unit,
+                    onApply = { edited ->
+                        commit(project.copy(items = project.items.map { if (it.id == itemNow.id) edited else it }))
+                        itemEditOpen = false
+                    },
+                    onDelete = {
+                        commit(project.copy(items = project.items.filterNot { it.id == itemNow.id }))
+                        selectedItemId = null
+                        itemEditOpen = false
+                    }
+                )
+            }
+        }
+    }
+
+    if (openingEditOpen && selectedOpening != null) {
+        val opNow = project.openings.firstOrNull { it.id == selectedOpening.id }
+        val room = opNow?.let { project.roomOf(it) }
+        if (opNow == null || room == null) {
+            LaunchedEffect(Unit) { openingEditOpen = false }
+        } else {
+            ModalBottomSheet(
+                onDismissRequest = { openingEditOpen = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                OpeningEditSheet(
+                    opening = opNow,
+                    room = room,
+                    unit = unit,
+                    onApply = { edited ->
+                        val len = room.wallLength(edited.wall)
+                        val wallChanged = edited.wall != opNow.wall
+                        val pos = clampPos(room, edited.wall, edited.width, if (wallChanged) len / 2f else edited.pos)
+                        val final = edited.copy(pos = pos)
+                        commit(project.copy(openings = project.openings.map { if (it.id == opNow.id) final else it }))
+                        openingEditOpen = false
+                    },
+                    onDelete = {
+                        commit(project.copy(openings = project.openings.filterNot { it.id == opNow.id }))
+                        selectedOpeningId = null
+                        openingEditOpen = false
+                    }
+                )
+            }
+        }
+    }
+
+    if (partitionEditOpen && selectedPartition != null) {
+        val partNow = project.partitions.firstOrNull { it.id == selectedPartition.id }
+        if (partNow == null) {
+            LaunchedEffect(Unit) { partitionEditOpen = false }
+        } else {
+            ModalBottomSheet(
+                onDismissRequest = { partitionEditOpen = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                PartitionEditSheet(
+                    partition = partNow,
+                    unit = unit,
+                    onApply = { edited ->
+                        commit(project.copy(partitions = project.partitions.map { if (it.id == partNow.id) edited else it }))
+                        partitionEditOpen = false
+                    },
+                    onDelete = { deletePartition(partNow.id) }
+                )
+            }
+        }
+    }
+
+    if (labelEditOpen && selectedLabel != null) {
+        val labelNow = project.labels.firstOrNull { it.id == selectedLabel.id }
+        if (labelNow == null) {
+            LaunchedEffect(Unit) { labelEditOpen = false }
+        } else {
+            ModalBottomSheet(
+                onDismissRequest = { labelEditOpen = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                LabelEditSheet(
+                    label = labelNow,
+                    unit = unit,
+                    onApply = { edited ->
+                        commit(project.copy(labels = project.labels.map { if (it.id == labelNow.id) edited else it }))
+                        labelEditOpen = false
+                    },
+                    onDelete = { deleteLabel(labelNow.id) }
+                )
+            }
+        }
+    }
+
+    if (helpOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { helpOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            HelpSheetContent()
+        }
+    }
+
+    if (confirmClear) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("🧹 Clear the whole plan?") },
+            text = {
+                Text("This removes all rooms, furniture, doors, windows, partition walls, labels and extra floors in this project. You can still restore it with Undo ↶ right after.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = { confirmClear = false; doExport("clear") },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
+                ) { Text("Clear plan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (settingsOpen) {
+        ProjectSettingsDialog(
+            name = project.name,
+            unit = unit,
+            wallHeight = project.wallHeight,
+            wallThickness = project.wallThickness,
+            onApply = { newName, newUnit, h, t ->
+                setUnit(newUnit)
+                if (newName != project.name || h != project.wallHeight || t != project.wallThickness) {
+                    commit(project.copy(name = newName.ifBlank { project.name }, wallHeight = h, wallThickness = t))
+                }
+                settingsOpen = false
+            },
+            onDismiss = { settingsOpen = false }
+        )
+    }
+}
+
+
+private fun safeFile(name: String): String =
+    name.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "smartaifloorplanner" }
+
+@Composable
+private fun MenuHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp)
+    )
+}
+
+@Composable
+private fun ModeButton(text: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (active) MaterialTheme.colorScheme.primary else Color(0xFFF0F4FF),
+            contentColor = if (active) Color.White else Color(0xFF2B3A55)
+        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = if (active) 4.dp else 0.dp)
+    ) {
+        Text(text, maxLines = 2, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 15.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun Swatch(color: Int, selected: Boolean, onClick: () -> Unit, size: Int = 30) {
+    Box(
+        modifier = Modifier
+            .padding(3.dp)
+            .size(size.dp)
+            .clip(CircleShape)
+            .background(Color(color))
+            .border(
+                width = if (selected) 3.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else Color(0x33000000),
+                shape = CircleShape
+            )
+            .clickable { onClick() }
+    )
+}
+
+@Composable
+private fun ItemPropertyBar(
+    item: PlacedItem,
+    unit: LengthUnit,
+    onRotate: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit,
+    onColor: (Int) -> Unit,
+    onEdit: () -> Unit,
+    onScale: (Float) -> Unit
+) {
+    val catalogItem = Catalog.find(item.catalogId)
+    val emoji = catalogItem?.emoji ?: "🪑"
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(18.dp),
+        tonalElevation = 3.dp
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$emoji ${item.name}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton(onClick = onEdit) { Text("📐 Size") }
+                TextButton(onClick = onRotate) { Text("⟳ Rotate") }
+                TextButton(onClick = onDuplicate) { Text("⧉ Copy") }
+                TextButton(onClick = onDelete) { Text("🗑") }
+            }
+            Text(
+                "${formatLen(item.w, unit)} × ${formatLen(item.d, unit)} • H ${formatLen(item.h, unit)} • ${item.rotation.toInt()}° • drag to move, drag blue corners to resize, orange dot to rotate",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(selected = false, onClick = { onScale(0.9f) }, label = { Text("− Smaller") })
+                FilterChip(selected = false, onClick = { onScale(1.1f) }, label = { Text("＋ Bigger") })
+                FilterChip(selected = false, onClick = onEdit, label = { Text("📐 Exact size") })
+            }
+            if (catalogItem != null && catalogItem.colors.size > 1) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    catalogItem.colors.forEachIndexed { idx, c ->
+                        Swatch(color = c, selected = item.color == c || (idx == 0 && catalogItem.colors.none { it == item.color }), onClick = { onColor(c) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemEditSheet(
+    item: PlacedItem,
+    unit: LengthUnit,
+    onApply: (PlacedItem) -> Unit,
+    onDelete: () -> Unit
+) {
+    val catalogItem = Catalog.find(item.catalogId)
+    val emoji = catalogItem?.emoji ?: "🪑"
+    var widthText by remember(item.id, unit) { mutableStateOf(unitInput(item.w, unit)) }
+    var depthText by remember(item.id, unit) { mutableStateOf(unitInput(item.d, unit)) }
+    var heightText by remember(item.id, unit) { mutableStateOf(unitInput(item.h, unit)) }
+    var rotation by remember(item.id) { mutableStateOf(((item.rotation % 360f) + 360f) % 360f) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 20.dp)
+    ) {
+        Text("$emoji Resize & rotate ${item.name}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            "Every catalog item can be resized and rotated. Type exact values or drag the blue corner handles / orange rotate handle on the plan.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = widthText,
+                onValueChange = { widthText = it },
+                label = { Text("Width (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = depthText,
+                onValueChange = { depthText = it },
+                label = { Text("Depth (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = heightText,
+            onValueChange = { heightText = it },
+            label = { Text("Height (${unit.short})") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(10.dp))
+        Text("Rotation: ${rotation.toInt()}°", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(0f, 45f, 90f, 135f, 180f, 225f, 270f, 315f).forEach { a ->
+                FilterChip(
+                    selected = rotation == a,
+                    onClick = { rotation = a },
+                    label = { Text("${a.toInt()}°") }
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(selected = false, onClick = { rotation = ((rotation - 15f) % 360f + 360f) % 360f }, label = { Text("↺ −15°") })
+            FilterChip(selected = false, onClick = { rotation = (rotation + 15f) % 360f }, label = { Text("↻ +15°") })
+            FilterChip(selected = false, onClick = { rotation = ((rotation - 45f) % 360f + 360f) % 360f }, label = { Text("↺ −45°") })
+            FilterChip(selected = false, onClick = { rotation = (rotation + 45f) % 360f }, label = { Text("↻ +45°") })
+            FilterChip(selected = false, onClick = { rotation = (rotation + 90f) % 360f }, label = { Text("⟳ +90°") })
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Quick presets", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(0.75f to "Small", 1f to "Standard", 1.25f to "Large", 1.5f to "XL").forEach { (f, label) ->
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        widthText = unitInput(item.w * f, unit)
+                        depthText = unitInput(item.d * f, unit)
+                        heightText = unitInput(item.h * f, unit)
+                    },
+                    label = { Text(label) }
+                )
+            }
+        }
+        if (error != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                Text("🗑 Remove")
+            }
+            Button(
+                onClick = {
+                    val w = parseLenToCm(widthText, unit)
+                    val d = parseLenToCm(depthText, unit)
+                    val h = parseLenToCm(heightText, unit)
+                    if (w == null || d == null || h == null) {
+                        error = "Enter valid numbers"
+                    } else if (w < 10f || d < 10f || h < 10f) {
+                        error = "Minimum size is 10 ${unit.short}"
+                    } else if (w > 3000f || d > 3000f || h > 1500f) {
+                        error = "Size is too large"
+                    } else {
+                        onApply(item.copy(w = w, d = d, h = h, rotation = rotation))
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Apply changes") }
+        }
+    }
+}
+
+@Composable
+private fun RoomPropertyBar(
+    room: Room,
+    unit: LengthUnit,
+    openingsCount: Int,
+    onWall: (Int) -> Unit,
+    onFloor: (Int) -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(18.dp),
+        tonalElevation = 3.dp
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "🏠 ${room.name}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "${formatLen(room.w, unit)} × ${formatLen(room.h, unit)} • ${formatArea(room.w * room.h / 10000f, unit)} • $openingsCount openings",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = onEdit) { Text("✏️ Edit") }
+                TextButton(onClick = onDelete) { Text("🗑") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Walls", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(44.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    WALL_COLORS.forEach { (_, c) ->
+                        Swatch(color = c, selected = room.wallColor == c, onClick = { onWall(c) }, size = 26)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Floor", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(44.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FLOOR_COLORS.forEach { (_, c) ->
+                        Swatch(color = c, selected = room.floorColor == c, onClick = { onFloor(c) }, size = 26)
+                    }
+                }
+            }
+            Text(
+                "Drag the blue handles on the room to move walls & resize. Drag inside a selected room to move it.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun OpeningPropertyBar(
+    opening: Opening,
+    unit: LengthUnit,
+    wallName: String,
+    roomName: String,
+    onFlip: () -> Unit,
+    onHingeFlip: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val emoji = if (opening.kind == "window") "🪟" else "🚪"
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(18.dp),
+        tonalElevation = 3.dp
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "$emoji ${opening.name}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "$roomName • $wallName wall • ${formatLen(opening.width, unit)} wide × ${formatLen(opening.height, unit)} high" +
+                            (if (opening.kind == "window") " • sill ${formatLen(opening.sill, unit)}" else ""),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = onEdit) { Text("✏️ Edit") }
+                TextButton(onClick = onDelete) { Text("🗑") }
+            }
+            if (opening.kind != "window") {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = false,
+                        onClick = onFlip,
+                        label = { Text(if (opening.flip) "↔ Outward — tap for inward" else "↔ Inward — tap for outward") }
+                    )
+                    if (opening.kind != "double" && opening.kind != "sliding") {
+                        FilterChip(
+                            selected = false,
+                            onClick = onHingeFlip,
+                            label = { Text(if (opening.hingeFlip) "⇄ Hinge on right" else "⇄ Hinge on left") }
+                        )
+                    }
+                }
+            }
+            Text(
+                "Drag along the wall to slide the ${if (opening.kind == "window") "window" else "door"}. The plan shows its width.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun CatalogSheet(
+    unit: LengthUnit,
+    initialCategory: String,
+    onPick: (CatalogItem) -> Unit
+) {
+    var category by remember { mutableStateOf(if (initialCategory in Catalog.categories) initialCategory else "All") }
+    val filtered = remember(category) {
+        if (category == "All") Catalog.items else Catalog.items.filter { it.category == category }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Catalog", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("${Catalog.items.size} items • all free", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        }
+        Text(
+            "Doors & windows are placed on walls — pick one, then tap any wall in the plan.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(Catalog.categories) { cat ->
+                FilterChip(
+                    selected = category == cat,
+                    onClick = { category = cat },
+                    label = { Text(cat) }
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            modifier = Modifier
+                .heightIn(max = 430.dp)
+                .padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(filtered, key = { it.id }) { c ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPick(c) },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp, horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(c.emoji, fontSize = 28.sp)
+                        Text(
+                            c.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            if (c.isOpening) "${formatLenShort(c.w, unit)} wide"
+                            else "${formatLenShort(c.w, unit)}×${formatLenShort(c.d, unit)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiSheet(
+    messages: List<AssistantMessage>,
+    busy: Boolean,
+    input: String,
+    onInput: (String) -> Unit,
+    onSend: (String) -> Unit
+) {
+    val suggestions = listOf(
+        "Design my living room",
+        "Design my bedroom",
+        "Add a kitchen",
+        "Add a sofa to the living room",
+        "Add a window to the bedroom",
+        "Add a door to the kitchen",
+        "Paint the walls blue",
+        "Make the room 5x4",
+        "What's in my project?"
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight(0.8f)
+            .padding(horizontal = 16.dp)
+            .imePadding()
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("✨ AI Assistant", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Free", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        }
+        Text(
+            "Built-in offline designer • optional cloud model in project settings",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(vertical = 6.dp)
+        ) {
+            if (messages.isEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Tell me what to design — I can furnish rooms, add or remove furniture, doors and windows, change colors and resize rooms.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        suggestions.forEach { s ->
+                            OutlinedButton(
+                                onClick = { onSend(s) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text(s, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth()) }
+                        }
+                    }
+                }
+            }
+            items(messages) { m -> MessageBubble(m) }
+            if (busy) {
+                item { MessageBubble(AssistantMessage(false, "Thinking…")) }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = input,
+                onValueChange = onInput,
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Ask or command…") },
+                maxLines = 3
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { onSend(input) }, enabled = !busy && input.isNotBlank()) { Text("Send") }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun MessageBubble(m: AssistantMessage) {
+    val isUser = m.fromUser
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
+    ) {
+        Surface(
+            color = if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.widthIn(max = 310.dp)
+        ) {
+            Text(
+                m.text,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoomEditSheet(
+    room: Room,
+    unit: LengthUnit,
+    openingsCount: Int,
+    onApply: (Room) -> Unit,
+    onDesign: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var name by remember { mutableStateOf(room.name) }
+    var widthText by remember { mutableStateOf(unitInput(room.w, unit)) }
+    var heightText by remember { mutableStateOf(unitInput(room.h, unit)) }
+    var floorType by remember { mutableStateOf(room.floorType) }
+    var wallColor by remember { mutableStateOf(room.wallColor) }
+    var floorColor by remember { mutableStateOf(room.floorColor) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 18.dp)
+    ) {
+        Text("✏️ Edit room", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            "Drag the room's blue handles on the plan to move walls. You can also type exact sizes below.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Room name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = widthText,
+                onValueChange = { widthText = it },
+                label = { Text("Width (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = heightText,
+                onValueChange = { heightText = it },
+                label = { Text("Depth (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (error != null) {
+            Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+        } else {
+            Text(
+                "= ${formatLen(room.w, unit)} × ${formatLen(room.h, unit)} • ${formatArea(room.w * room.h / 10000f, unit)} • $openingsCount doors/windows",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Floor material", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FLOOR_TYPES.forEach { ft ->
+                FilterChip(
+                    selected = floorType == ft,
+                    onClick = {
+                        floorType = ft
+                        floorColor = when (ft) {
+                            "Tile" -> 0xFFCFD8DC.toInt()
+                            "Carpet" -> 0xFFB0BEC5.toInt()
+                            "Concrete" -> 0xFF9E9E9E.toInt()
+                            else -> 0xFFD7B899.toInt()
+                        }
+                    },
+                    label = { Text(ft) }
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Wall paint", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            WALL_COLORS.forEach { (_, c) ->
+                Swatch(color = c, selected = wallColor == c, onClick = { wallColor = c })
+            }
+        }
+        Text("Floor color", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FLOOR_COLORS.forEach { (_, c) ->
+                Swatch(color = c, selected = floorColor == c, onClick = { floorColor = c })
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = onDesign, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                Text("✨ Auto-furnish", fontSize = 12.sp, maxLines = 1)
+            }
+            OutlinedButton(onClick = onDuplicate, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                Text("⧉ Duplicate", fontSize = 12.sp, maxLines = 1)
+            }
+            OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                Text("🗑 Delete", fontSize = 12.sp, maxLines = 1)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {
+                val w = parseLenToCm(widthText, unit)
+                val h = parseLenToCm(heightText, unit)
+                if (w == null || h == null) {
+                    error = "Enter valid numbers for width and depth"
+                } else if (w < 60f || h < 60f) {
+                    error = "Minimum room size is ${formatLenShort(60f, unit)}"
+                } else if (w > 3000f || h > 3000f) {
+                    error = "Maximum room size is ${formatLenShort(3000f, unit)}"
+                } else {
+                    onApply(
+                        room.copy(
+                            name = name.trim().ifBlank { room.name },
+                            w = w, h = h,
+                            floorType = floorType,
+                            wallColor = wallColor,
+                            floorColor = floorColor
+                        )
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) { Text("Apply changes") }
+    }
+}
+
+@Composable
+private fun OpeningEditSheet(
+    opening: Opening,
+    room: Room,
+    unit: LengthUnit,
+    onApply: (Opening) -> Unit,
+    onDelete: () -> Unit
+) {
+    var wall by remember { mutableStateOf(opening.wall) }
+    var widthText by remember { mutableStateOf(unitInput(opening.width, unit)) }
+    var heightText by remember { mutableStateOf(unitInput(opening.height, unit)) }
+    var sillText by remember { mutableStateOf(unitInput(opening.sill, unit)) }
+    var posText by remember { mutableStateOf(unitInput(opening.pos, unit)) }
+    var color by remember { mutableStateOf(opening.color) }
+    var flip by remember { mutableStateOf(opening.flip) }
+    var hingeFlip by remember { mutableStateOf(opening.hingeFlip) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val isWindow = opening.kind == "window"
+    val wallLen = room.wallLength(wall)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 18.dp)
+    ) {
+        Text(
+            "${if (isWindow) "🪟" else "🚪"} Edit ${opening.name.lowercase()}",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            "${room.name} • ${Exporter.wallName(wall)} wall length ${formatLen(wallLen, unit)}. Drag on the plan to slide it.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("Wall", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf("Top", "Right", "Bottom", "Left").forEachIndexed { idx, label ->
+                FilterChip(
+                    selected = wall == idx,
+                    onClick = { wall = idx; posText = unitInput(room.wallLength(idx) / 2f, unit) },
+                    label = { Text(label) }
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = widthText,
+                onValueChange = { widthText = it },
+                label = { Text("Width (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = heightText,
+                onValueChange = { heightText = it },
+                label = { Text("Height (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (isWindow) {
+                OutlinedTextField(
+                    value = sillText,
+                    onValueChange = { sillText = it },
+                    label = { Text("Sill (${unit.short})") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            OutlinedTextField(
+                value = posText,
+                onValueChange = { posText = it },
+                label = { Text("Along wall (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (error != null) {
+            Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+        }
+        if (!isWindow) {
+            Spacer(Modifier.height(6.dp))
+            Text("Door swing (rotate opening inside / outside)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(
+                    selected = !flip,
+                    onClick = { flip = false },
+                    label = { Text("↔ Swings inward") }
+                )
+                FilterChip(
+                    selected = flip,
+                    onClick = { flip = true },
+                    label = { Text("↔ Swings outward") }
+                )
+                if (opening.kind != "double" && opening.kind != "sliding") {
+                    FilterChip(
+                        selected = !hingeFlip,
+                        onClick = { hingeFlip = false },
+                        label = { Text("⇄ Hinge start") }
+                    )
+                    FilterChip(
+                        selected = hingeFlip,
+                        onClick = { hingeFlip = true },
+                        label = { Text("⇄ Hinge end") }
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Frame / glass color", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OPENING_COLORS.forEach { c ->
+                Swatch(color = c, selected = color == c, onClick = { color = c })
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                Text("🗑 Remove")
+            }
+            Button(
+                onClick = {
+                    val w = parseLenToCm(widthText, unit)
+                    val h = parseLenToCm(heightText, unit)
+                    val sill = if (isWindow) parseLenToCm(sillText, unit) else 0f
+                    val pos = parseLenToCm(posText, unit)
+                    if (w == null || h == null || sill == null || pos == null) {
+                        error = "Enter valid numbers"
+                    } else if (w < 30f || h < 30f) {
+                        error = "Opening must be at least 30 ${unit.short}"
+                    } else if (w > room.wallLength(wall) - 10f) {
+                        error = "Too wide for the ${Exporter.wallName(wall).lowercase()} wall (${formatLen(room.wallLength(wall), unit)})"
+                    } else {
+                        onApply(opening.copy(
+                            wall = wall,
+                            width = w,
+                            height = h,
+                            sill = if (isWindow) sill.coerceAtLeast(0f) else 0f,
+                            pos = pos,
+                            color = color,
+                            flip = if (isWindow) false else flip,
+                            hingeFlip = if (isWindow || opening.kind == "double" || opening.kind == "sliding") false else hingeFlip
+                        ))
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Apply changes") }
+        }
+    }
+}
+
+@Composable
+private fun ProjectSettingsDialog(
+    name: String,
+    unit: LengthUnit,
+    wallHeight: Float,
+    wallThickness: Float,
+    onApply: (String, LengthUnit, Float, Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var nameText by remember { mutableStateOf(name) }
+    var selectedUnit by remember { mutableStateOf(unit) }
+    var heightText by remember { mutableStateOf(unitInput(wallHeight, selectedUnit)) }
+    var thickText by remember { mutableStateOf(unitInput(wallThickness, selectedUnit)) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("⚙️ Project settings") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = nameText,
+                    onValueChange = { nameText = it },
+                    label = { Text("Project name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text("Measurement units", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    LengthUnit.entries.forEach { u ->
+                        FilterChip(
+                            selected = selectedUnit == u,
+                            onClick = {
+                                // convert the current field values so they stay equivalent
+                                val h = parseLenToCm(heightText, selectedUnit)
+                                val t = parseLenToCm(thickText, selectedUnit)
+                                selectedUnit = u
+                                if (h != null) heightText = unitInput(h, u)
+                                if (t != null) thickText = unitInput(t, u)
+                            },
+                            label = { Text("${u.label} (${u.short})") }
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = heightText,
+                        onValueChange = { heightText = it },
+                        label = { Text("Wall height (${selectedUnit.short})") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = thickText,
+                        onValueChange = { thickText = it },
+                        label = { Text("Wall thickness (${selectedUnit.short})") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (error != null) {
+                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                }
+                Text(
+                    "Everything is free: no subscriptions, no ads, unlimited 3D renders and exports.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val h = parseLenToCm(heightText, selectedUnit)
+                val t = parseLenToCm(thickText, selectedUnit)
+                if (h == null || t == null || h < 150f || h > 600f || t < 5f || t > 60f) {
+                    error = "Wall height must be ${formatLenShort(150f, selectedUnit)}–${formatLenShort(600f, selectedUnit)}, thickness ${formatLenShort(5f, selectedUnit)}–${formatLenShort(60f, selectedUnit)}"
+                } else {
+                    onApply(nameText.trim(), selectedUnit, h, t)
+                }
+            }) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+private fun unitInput(cm: Float, unit: LengthUnit): String = when (unit) {
+    LengthUnit.M -> String.format(java.util.Locale.US, "%.2f", cm / 100f).trimEnd('0').trimEnd('.')
+    LengthUnit.CM -> String.format(java.util.Locale.US, "%.0f", cm)
+    LengthUnit.FT -> String.format(java.util.Locale.US, "%.2f", cm / 30.48f).trimEnd('0').trimEnd('.')
+    LengthUnit.IN -> String.format(java.util.Locale.US, "%.1f", cm / 2.54f).trimEnd('0').trimEnd('.')
+}
+
+@Composable
+private fun PartitionPropertyBar(
+    partition: Partition,
+    unit: LengthUnit,
+    onRotate: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(18.dp),
+        tonalElevation = 3.dp
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "🧱 Partition wall · Floor ${partition.floor + 1}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "Length ${formatLen(partition.length, unit)} • ${formatLen(partition.thickness, unit)} thick • ${formatLen(partition.height, unit)} high",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = onRotate) { Text("⟳ 90°") }
+                TextButton(onClick = onEdit) { Text("✏️") }
+                TextButton(onClick = onDelete) { Text("🗑") }
+            }
+            Text(
+                "Tap once to select, tap again to show endpoint handles — drag the wall to move it or drag an endpoint to resize.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun LabelPropertyBar(
+    label: PlanLabel,
+    unit: LengthUnit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(18.dp),
+        tonalElevation = 3.dp
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "🏷️ ${label.text}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "Floor ${label.floor + 1} • font ${label.fontSize.toInt()} • at ${formatLen(label.x, unit)}, ${formatLen(label.y, unit)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = onEdit) { Text("✏️ Edit") }
+                TextButton(onClick = onDelete) { Text("🗑") }
+            }
+            Text(
+                "Drag the label to move it anywhere on the plan.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun GallerySheet(
+    designs: List<GalleryDesign>,
+    unit: LengthUnit,
+    onPick: (GalleryDesign) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("🖼️ Gallery", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("${designs.size} designs • all free", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        }
+        Text(
+            "Load a ready-made plan with rooms, furniture and openings. Undo (↶) brings your current project back.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        designs.forEach { d ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .clickable { onPick(d) },
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(d.emoji, fontSize = 34.sp, modifier = Modifier.padding(end = 12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(d.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(d.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "🏢 ${d.floorCount} floor(s) • 🚪 ${d.roomCount} rooms • ${formatArea(d.areaM2, unit)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    Text("Load", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloorManagerSheet(
+    project: Project,
+    unit: LengthUnit,
+    activeFloor: Int,
+    floorHeight: Float,
+    onSelect: (Int) -> Unit,
+    onAdd: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit,
+    onFloorHeight: (Float) -> Unit
+) {
+    val floors = project.usedFloorCount()
+    var heightText by remember(floorHeight, unit) { mutableStateOf(unitInput(floorHeight, unit)) }
+    var heightError by remember { mutableStateOf<String?>(null) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp)
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("🏢 Floors & storeys", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("$floors floor(s)", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        }
+        Text(
+            "Every floor has its own rooms, furniture, partition walls and labels. 3D view stacks all floors.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+
+        for (fl in 0 until floors) {
+            val rooms = project.floorRooms(fl)
+            val items = project.floorItems(fl)
+            val parts = project.floorPartitions(fl)
+            val selected = fl == activeFloor
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .clickable { onSelect(fl) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = if (selected) 3.dp else 1.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(if (selected) "📍" else "🏢", fontSize = 20.sp, modifier = Modifier.padding(end = 10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Floor ${fl + 1}" + if (selected) " · editing" else "",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "${rooms.size} room(s) • ${items.size} item(s) • ${parts.size} wall(s) • ${formatArea(project.areaM2(fl), unit)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (selected) Text("Active", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = onAdd, modifier = Modifier.weight(1f)) { Text("＋ Add floor", maxLines = 1) }
+            OutlinedButton(onClick = onDuplicate, modifier = Modifier.weight(1f)) { Text("⧉ Copy F${activeFloor + 1} up", maxLines = 1) }
+        }
+        OutlinedButton(
+            onClick = onDelete,
+            enabled = floors > 1,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+        ) { Text("🗑 Delete Floor ${activeFloor + 1}") }
+
+        Spacer(Modifier.height(10.dp))
+        Text("Storey height (floor to floor)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp))
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = heightText,
+                onValueChange = { heightText = it; heightError = null },
+                label = { Text("Height (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            Button(onClick = {
+                val cm = parseLenToCm(heightText, unit)
+                if (cm == null || cm < 200f || cm > 500f) {
+                    heightError = "Storey height must be ${formatLenShort(200f, unit)}–${formatLenShort(500f, unit)}"
+                } else {
+                    onFloorHeight(cm)
+                    heightError = null
+                }
+            }) { Text("Apply") }
+        }
+        if (heightError != null) {
+            Text(
+                heightError!!,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+        Text(
+            "Storey height is used to stack floors in the 3D view and OBJ export. Wall height is set in ⚙️ Project settings.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun PartitionEditSheet(
+    partition: Partition,
+    unit: LengthUnit,
+    onApply: (Partition) -> Unit,
+    onDelete: () -> Unit
+) {
+    val deg = Math.toDegrees(kotlin.math.atan2((partition.y2 - partition.y1).toDouble(), (partition.x2 - partition.x1).toDouble())).toFloat()
+    val normDeg = ((deg % 360f) + 360f) % 360f
+    var lengthText by remember(partition.id, unit) { mutableStateOf(unitInput(partition.length, unit)) }
+    var angleText by remember(partition.id) { mutableStateOf(String.format(java.util.Locale.US, "%.0f", normDeg)) }
+    var thickText by remember(partition.id, unit) { mutableStateOf(unitInput(partition.thickness, unit)) }
+    var heightText by remember(partition.id, unit) { mutableStateOf(unitInput(partition.height, unit)) }
+    var color by remember(partition.id) { mutableStateOf(partition.color) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val palette = listOf(
+        0xFF546E7A.toInt(), 0xFF37474F.toInt(), 0xFF8D6E63.toInt(),
+        0xFFECEFF1.toInt(), 0xFFB0BEC5.toInt(), 0xFF90A4AE.toInt()
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 20.dp)
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text("🧱 Partition wall properties", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            "Floor ${partition.floor + 1} • starts at ${formatLen(partition.x1, unit)}, ${formatLen(partition.y1, unit)}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = lengthText,
+                onValueChange = { lengthText = it },
+                label = { Text("Length (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = angleText,
+                onValueChange = { angleText = it },
+                label = { Text("Angle (°)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = thickText,
+                onValueChange = { thickText = it },
+                label = { Text("Thickness (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = heightText,
+                onValueChange = { heightText = it },
+                label = { Text("Height (${unit.short})") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Quick length", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(100f, 200f, 300f, 400f, 500f, 600f).forEach { cm ->
+                FilterChip(
+                    selected = false,
+                    onClick = { lengthText = unitInput(cm, unit) },
+                    label = { Text(formatLenShort(cm, unit)) }
+                )
+            }
+        }
+        Text("Quick angle", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(0f, 45f, 90f, 135f, 180f, 225f, 270f, 315f).forEach { a ->
+                FilterChip(
+                    selected = angleText.toFloatOrNull() != null && kotlin.math.abs((angleText.toFloatOrNull() ?: -999f) - a) < 0.5f,
+                    onClick = { angleText = a.toInt().toString() },
+                    label = { Text("${a.toInt()}°") }
+                )
+            }
+        }
+        Text("Wall colour", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            palette.forEach { c -> Swatch(color = c, selected = color == c, onClick = { color = c }) }
+        }
+        if (error != null) {
+            Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(vertical = 4.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f)) { Text("🗑 Delete") }
+            Button(
+                onClick = {
+                    val len = parseLenToCm(lengthText, unit)
+                    val th = parseLenToCm(thickText, unit)
+                    val h = parseLenToCm(heightText, unit)
+                    val ang = angleText.trim().replace(',', '.').toFloatOrNull()
+                    if (len == null || th == null || h == null || ang == null) {
+                        error = "Enter valid numbers for length, angle, thickness and height"
+                    } else if (len < 20f || len > 3000f) {
+                        error = "Length must be ${formatLenShort(20f, unit)}–${formatLenShort(3000f, unit)}"
+                    } else if (th < 4f || th > 60f) {
+                        error = "Thickness must be ${formatLenShort(4f, unit)}–${formatLenShort(60f, unit)}"
+                    } else if (h < 80f || h > 450f) {
+                        error = "Height must be ${formatLenShort(80f, unit)}–${formatLenShort(450f, unit)}"
+                    } else {
+                        val rad = Math.toRadians(ang.toDouble())
+                        onApply(
+                            partition.copy(
+                                x2 = partition.x1 + kotlin.math.cos(rad).toFloat() * len,
+                                y2 = partition.y1 + kotlin.math.sin(rad).toFloat() * len,
+                                thickness = th,
+                                height = h,
+                                color = color
+                            )
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Apply") }
+        }
+    }
+}
+
+@Composable
+private fun LabelEditSheet(
+    label: PlanLabel,
+    unit: LengthUnit,
+    onApply: (PlanLabel) -> Unit,
+    onDelete: () -> Unit
+) {
+    var text by remember(label.id) { mutableStateOf(label.text) }
+    var fontSize by remember(label.id) { mutableStateOf(label.fontSize) }
+    var color by remember(label.id) { mutableStateOf(label.color) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val sizes = listOf(10f, 12f, 14f, 18f, 22f, 28f, 36f)
+    val palette = listOf(
+        0xFF1F2A3C.toInt(), 0xFF3B6BFF.toInt(), 0xFFD32F2F.toInt(),
+        0xFF2E7D32.toInt(), 0xFFEF6C00.toInt(), 0xFF6A1B9A.toInt(), 0xFF00838F.toInt()
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 20.dp)
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text("🏷️ Text label", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            "Floor ${label.floor + 1} • at ${formatLen(label.x, unit)}, ${formatLen(label.y, unit)}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it; error = null },
+            label = { Text("Label text") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("Font size", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            sizes.forEach { s ->
+                FilterChip(selected = fontSize == s, onClick = { fontSize = s }, label = { Text("${s.toInt()}") })
+            }
+        }
+        Text("Colour", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            palette.forEach { c -> Swatch(color = c, selected = color == c, onClick = { color = c }) }
+        }
+        if (error != null) {
+            Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(vertical = 4.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f)) { Text("🗑 Delete") }
+            Button(
+                onClick = {
+                    val t = text.trim()
+                    if (t.isEmpty()) error = "Label text cannot be empty"
+                    else onApply(label.copy(text = t.take(80), fontSize = fontSize, color = color))
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Apply") }
+        }
+    }
+}
