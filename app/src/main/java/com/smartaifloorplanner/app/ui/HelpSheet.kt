@@ -26,7 +26,7 @@ import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.Gallery
 import com.smartaifloorplanner.app.data.ProjectStore
 
-private const val APP_VERSION = "1.4.1"
+private const val APP_VERSION = "1.5.0"
 
 private data class HelpSection(
     val emoji: String,
@@ -200,6 +200,18 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Indicative Indian market rates are built in (flooring by finish per m², wall paint ₹320/m², partition walls ₹380/m², per-opening and per-item prices, with category fallbacks).",
             "• Save PNG to Pictures/Smart AI Floor Planner, Save PDF (multi-page) to Downloads/Smart AI Floor Planner, or Share PNG to any app — free, no watermark.",
             "• The estimate is a planning aid, not a quotation. Actual prices vary by city, brand and finish. Ask the AI \"Estimate my project cost\" for a quick summary."
+        )
+    ),
+    HelpSection(
+        "🔌", "Pro Tools — service plans, layers, DXF, GLB, blueprint, listing, GIF",
+        listOf(
+            "• Open ⋮ → 🔌 Service plans (Electrical / Plumbing / Lighting) to generate deterministic service-plan overlays for the active floor (symbols, circuits, legend, notes) and save them to Pictures/Smart AI Floor Planner.",
+            "• 🧩 Layer exports saves base / walls / openings / furniture / labels PNGs plus an all-layers composite.",
+            "• 📐 Export CAD (DXF) writes an original ASCII DXF (R12) with WALLS / OPENINGS / FURNITURE / LABELS layers (rooms, partitions, openings, furniture footprints, labels, dimensions).",
+            "• 🧊 Export 3D model (GLB) writes an original glTF 2.0 binary (.glb) reusing the 3D scene mesh with positions, normals and vertex colours.",
+            "• 📄 Blueprint sheet and 🏠 Real-estate listing save blueprint-style and listing-style renders (PNG).",
+            "• 🎞 Animated plan GIF (turntable) rotates the floor plan into a looping animated GIF; 🎥 3D turntable GIF captures the 3D view from 12 angles (open 3D first). Both save to Pictures/Smart AI Floor Planner.",
+            "• All Pro Tools are free, offline and original — no accounts, ads, paywalls or cloud services."
         )
     ),
     HelpSection(

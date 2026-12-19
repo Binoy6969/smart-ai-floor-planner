@@ -25,19 +25,26 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
+/** World-to-pixel mapping used by every plan bitmap and overlay renderer. */
+data class PlanFrame(
+    val minX: Float,
+    val minY: Float,
+    val maxX: Float,
+    val maxY: Float,
+    val pxPerCm: Float,
+    val width: Int,
+    val height: Int
+) {
+    fun x(v: Float): Float = (v - minX) * pxPerCm
+    fun y(v: Float): Float = (v - minY) * pxPerCm
+    fun s(v: Float): Float = v * pxPerCm
+}
+
 /** Exports: floor-plan PNG (per floor or all), 3D OBJ, CSV, project file — all free and offline. */
 object Exporter {
 
-    private fun safeName(name: String): String =
-        name.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "smartaifloorplanner" }
-
-    // ------------------------------------------------------------------ PNG plan
-
-    fun planBitmap(project: Project, unit: LengthUnit, floor: Int? = null): Bitmap {
-        val scopedRooms = if (floor == null) project.rooms else project.rooms.filter { it.floor == floor }
-        val roomIds = scopedRooms.map { it.id }.toSet()
-        val scopedItems = if (floor == null) project.items else project.items.filter { it.floor == floor }
-        val scopedPartitions = if (floor == null) project.partitions else project.partitions.filter { it.floor == floor }
+    /** Computes the plan bitmap frame (bounds, padding, scale, size) for a floor or all floors. */
+    fun planFrame(project: Project, floor: Int? = null): PlanFrame {
         val scopedLabels = if (floor == null) project.labels else project.labels.filter { it.floor == floor }
         val scopedDims = if (floor == null) project.dimensions else project.dimensions.filter { it.floor == floor }
         val bb = project.bounds(floor)
@@ -66,6 +73,29 @@ object Exporter {
         val pxPerCm = min(maxPx / worldW, maxPx / worldH).coerceIn(0.5f, 4f)
         val w = max(320, (worldW * pxPerCm).toInt())
         val h = max(320, (worldH * pxPerCm).toInt())
+        return PlanFrame(minX, minY, maxX, maxY, pxPerCm, w, h)
+    }
+
+    private fun safeName(name: String): String =
+        name.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "smartaifloorplanner" }
+
+    // ------------------------------------------------------------------ PNG plan
+
+    fun planBitmap(project: Project, unit: LengthUnit, floor: Int? = null): Bitmap {
+        val scopedRooms = if (floor == null) project.rooms else project.rooms.filter { it.floor == floor }
+        val roomIds = scopedRooms.map { it.id }.toSet()
+        val scopedItems = if (floor == null) project.items else project.items.filter { it.floor == floor }
+        val scopedPartitions = if (floor == null) project.partitions else project.partitions.filter { it.floor == floor }
+        val scopedLabels = if (floor == null) project.labels else project.labels.filter { it.floor == floor }
+        val scopedDims = if (floor == null) project.dimensions else project.dimensions.filter { it.floor == floor }
+        val frame = planFrame(project, floor)
+        val minX = frame.minX
+        val minY = frame.minY
+        val maxX = frame.maxX
+        val maxY = frame.maxY
+        val pxPerCm = frame.pxPerCm
+        val w = frame.width
+        val h = frame.height
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(0xFFFFFFFF.toInt())
@@ -698,7 +728,7 @@ object Exporter {
         c.drawRoundRect(RectF(tbL, bandT, tbR, bandB), 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy; style = Paint.Style.STROKE; strokeWidth = 2.5f })
         c.drawRect(RectF(tbL, bandT, tbR, bandT + 42f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy })
         c.drawText("TITLE BLOCK", tbL + 20f, bandT + 29f, paint(0xFFFFFFFF.toInt(), 17f, true).apply { letterSpacing = 0.08f })
-        c.drawText("SMART AI FLOOR PLANNER", (tbR - 20).toFloat(), bandT + 29f, paint(0xFFC9D4F2.toInt(), 15f, true, Paint.Align.RIGHT))
+        c.drawText("SMART AI FLOOR PLANNER", tbR - 20, bandT + 29f, paint(0xFFC9D4F2.toInt(), 15f, true, Paint.Align.RIGHT))
 
         val roomsOn = project.rooms.filter { it.floor == floor }
         val areaOn = roomsOn.sumOf { (it.w * it.h / 10000f).toDouble() }.toFloat()
@@ -1102,4 +1132,38 @@ object Exporter {
 
     fun saveBitmapPdfToDownloads(context: Context, bmp: Bitmap, name: String): String =
         savePdfBytesToDownloads(context, buildBitmapPdf(bmp), name)
+
+    /** Writes binary export bytes to cacheDir/exports and returns the File (for sharing). */
+    fun writeExportBytes(context: Context, name: String, bytes: ByteArray): File {
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val f = File(dir, name)
+        f.writeBytes(bytes)
+        return f
+    }
+
+    /** Saves an animated GIF (or any image bytes) into Pictures/Smart AI Floor Planner. */
+    fun saveGifToPictures(context: Context, bytes: ByteArray, name: String): String {
+        val fileName = "${safeName(name)}_${System.currentTimeMillis()}.gif"
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/gif")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Smart AI Floor Planner")
+                }
+                val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    "Pictures/Smart AI Floor Planner/$fileName"
+                } else "Could not save GIF"
+            } else {
+                val dir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir
+                val f = File(dir, fileName)
+                f.writeBytes(bytes)
+                f.absolutePath
+            }
+        } catch (e: Exception) {
+            "Could not save GIF (${e.message})"
+        }
+    }
 }

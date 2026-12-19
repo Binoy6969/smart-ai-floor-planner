@@ -128,6 +128,16 @@ import com.smartaifloorplanner.app.data.Lighting
 import com.smartaifloorplanner.app.data.Opening
 import com.smartaifloorplanner.app.data.PhotoPalette
 import com.smartaifloorplanner.app.data.PlacedItem
+import com.smartaifloorplanner.app.data.AnimatedGif
+import com.smartaifloorplanner.app.data.BlueprintSheet
+import com.smartaifloorplanner.app.data.CadExporter
+import com.smartaifloorplanner.app.data.GlbExporter
+import com.smartaifloorplanner.app.data.LayerExporter
+import com.smartaifloorplanner.app.data.ListingSheet
+import com.smartaifloorplanner.app.data.PlanLayer
+import com.smartaifloorplanner.app.data.ServiceKind
+import com.smartaifloorplanner.app.data.ServicePlanRenderer
+import com.smartaifloorplanner.app.data.ServicePlans
 import com.smartaifloorplanner.app.data.Project
 import com.smartaifloorplanner.app.data.ProjectStore
 import com.smartaifloorplanner.app.data.RoofStyles
@@ -227,6 +237,7 @@ fun EditorScreen(
     var autoRotate3D by remember { mutableStateOf(false) }
     var traceOpen by remember { mutableStateOf(false) }
     var estimateOpen by remember { mutableStateOf(false) }
+    var proToolsOpen by remember { mutableStateOf(false) }
     var viewport by remember { mutableStateOf<PlanViewport?>(null) }
     var catalogDrag by remember { mutableStateOf<CatalogDrag?>(null) }
     var catalogPanelTopWindow by remember { mutableFloatStateOf(0f) }
@@ -856,6 +867,14 @@ fun EditorScreen(
 
     // ---------------------------------------------------------------- exports
 
+    suspend fun grabOrbit(view: SceneView, yawDeg: Float, pitchDeg: Float): Bitmap? =
+        suspendCancellableCoroutine { cont ->
+            view.renderer.yaw = yawDeg
+            view.renderer.pitch = pitchDeg
+            view.renderer.requestScreenshot { bmp -> if (cont.isActive) cont.resume(bmp) }
+            view.requestRender()
+        }
+
     fun doExport(kind: String) {
         menuOpen = false
         scope.launch {
@@ -955,6 +974,82 @@ fun EditorScreen(
                         }
                         Exporter.shareFile(context, file, "image/png", "Share cost estimate")
                     }
+                    "svc_plan" -> {
+                        val fl = activeFloor
+                        var lastPath = ""
+                        withContext(Dispatchers.Default) {
+                            for (kind in ServiceKind.entries) {
+                                val plan = ServicePlans.build(project, kind, fl)
+                                val bmp = ServicePlanRenderer.bitmap(project, unit, fl, plan)
+                                lastPath = Exporter.saveBitmapToPictures(context, bmp, project.name + "_" + kind.id)
+                            }
+                        }
+                        toast("✅ Service plans (Electrical / Plumbing / Lighting) saved for floor ${fl + 1}: $lastPath")
+                    }
+                    "layers" -> {
+                        val fl = activeFloor
+                        withContext(Dispatchers.Default) {
+                            for (layer in PlanLayer.entries) {
+                                val bmp = LayerExporter.renderLayer(project, unit, fl, layer)
+                                Exporter.saveBitmapToPictures(context, bmp, project.name + "_" + layer.name.lowercase())
+                            }
+                            val all = LayerExporter.renderAllLayers(project, unit, fl)
+                            Exporter.saveBitmapToPictures(context, all, project.name + "_all_layers")
+                        }
+                        toast("✅ Layer exports (base/walls/openings/furniture/labels + all) saved")
+                    }
+                    "dxf" -> {
+                        val fl = activeFloor
+                        val text = withContext(Dispatchers.Default) { CadExporter.build(project, fl) }
+                        val file = withContext(Dispatchers.IO) { Exporter.writeExportFile(context, safeFile(project.name) + "_cad.dxf", text) }
+                        Exporter.shareFile(context, file, "text/plain", "Share DXF")
+                    }
+                    "glb" -> {
+                        val bytes = withContext(Dispatchers.Default) { GlbExporter.build(project) }
+                        val file = withContext(Dispatchers.IO) { Exporter.writeExportBytes(context, "model.glb", bytes) }
+                        Exporter.shareFile(context, file, "model/gltf-binary", "Share 3D GLB model")
+                    }
+                    "blueprint" -> {
+                        val fl = activeFloor
+                        val bmp = withContext(Dispatchers.Default) { BlueprintSheet.render(project, unit, fl) }
+                        val path = withContext(Dispatchers.IO) { Exporter.saveBitmapToPictures(context, bmp, project.name + "_blueprint") }
+                        toast("✅ Blueprint sheet saved for free: $path")
+                    }
+                    "listing" -> {
+                        val bmp = withContext(Dispatchers.Default) { ListingSheet.render(project, unit) }
+                        val path = withContext(Dispatchers.IO) { Exporter.saveBitmapToPictures(context, bmp, project.name + "_listing") }
+                        toast("✅ Real-estate listing saved for free: $path")
+                    }
+                    "gif" -> {
+                        val fl = activeFloor
+                        val frames = withContext(Dispatchers.Default) { AnimatedGif.planFrames(project, unit, fl, 4) }
+                        val bytes = withContext(Dispatchers.Default) { AnimatedGif.encode(frames, delayMs = 120) }
+                        val path = withContext(Dispatchers.IO) { Exporter.saveGifToPictures(context, bytes, project.name + "_turntable") }
+                        toast("✅ Animated plan GIF saved for free: $path")
+                    }
+                    "gif3d" -> {
+                        val view = sceneView
+                        if (view == null) {
+                            toast("Open the 3D view first (3D button), then run the 3D GIF again")
+                        } else {
+                            val baseYaw = view.renderer.yaw
+                            val pitch = view.renderer.pitch
+                            val frames = mutableListOf<Bitmap>()
+                            for (k in 0 until 12) {
+                                val bmp = grabOrbit(view, baseYaw + k * 30f, pitch)
+                                if (bmp != null) frames.add(bmp)
+                            }
+                            view.renderer.yaw = baseYaw
+                            view.requestRender()
+                            if (frames.size < 2) {
+                                toast("Could not capture 3D frames, try again")
+                            } else {
+                                val bytes = withContext(Dispatchers.Default) { AnimatedGif.encode(frames, delayMs = 100, maxSize = 420) }
+                                val path = withContext(Dispatchers.IO) { Exporter.saveGifToPictures(context, bytes, project.name + "_3d_turntable") }
+                                toast("✅ 3D turntable GIF (${frames.size} frames) saved: $path")
+                            }
+                        }
+                    }
                     "clear" -> {
                         commit(
                             project.copy(
@@ -995,14 +1090,6 @@ fun EditorScreen(
         }
         view.requestRender()
     }
-
-    suspend fun grabOrbit(view: SceneView, yawDeg: Float, pitchDeg: Float): Bitmap? =
-        suspendCancellableCoroutine { cont ->
-            view.renderer.yaw = yawDeg
-            view.renderer.pitch = pitchDeg
-            view.renderer.requestScreenshot { bmp -> if (cont.isActive) cont.resume(bmp) }
-            view.requestRender()
-        }
 
     fun capturePanorama() {
         val view = sceneView
@@ -1204,6 +1291,10 @@ fun EditorScreen(
                             DropdownMenuItem(
                                 text = { Text("💰 Cost estimate (BOQ)") },
                                 onClick = { menuOpen = false; estimateOpen = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("🛠️ Pro Tools — service plans, DXF, GLB, layers…") },
+                                onClick = { menuOpen = false; proToolsOpen = true }
                             )
                             DropdownMenuItem(
                                 text = { Text("⚙️ Project settings & units") },
@@ -2285,6 +2376,20 @@ fun EditorScreen(
                         toast(msg.second)
                     }
                 }
+            )
+        }
+    }
+
+    if (proToolsOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { proToolsOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            ProToolsSheet(
+                project = project,
+                unit = unit,
+                activeFloor = activeFloor,
+                onRun = { doExport(it) }
             )
         }
     }

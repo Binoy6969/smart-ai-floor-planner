@@ -268,7 +268,13 @@ class SceneRenderer : GLSurfaceView.Renderer {
         pendingProject?.let {
             pendingProject = null
             currentProject = it
-            buildMesh(it)
+            val arr = buildMeshData(it)
+            vertexCount = arr.size / 10
+            vertexBuffer = ByteBuffer.allocateDirect(arr.size * 4).order(ByteOrder.nativeOrder())
+                .asFloatBuffer().apply {
+                    put(arr)
+                    position(0)
+                }
         }
         var lp = Lighting.byId(null)
         currentProject?.let { project ->
@@ -362,11 +368,11 @@ class SceneRenderer : GLSurfaceView.Renderer {
         return bmp
     }
 
-    private fun buildMesh(project: Project) {
+    fun buildMeshData(project: Project, includeGround: Boolean = true): FloatArray {
         val mb = MeshBuilder()
 
         // ground
-        mb.quad(
+        if (includeGround) mb.quad(
             -30f, -0.02f, -30f,
             -30f, -0.02f, 30f,
             30f, -0.02f, 30f,
@@ -717,13 +723,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
             }
         }
 
-        val arr = mb.toArray()
-        vertexCount = arr.size / 10
-        vertexBuffer = ByteBuffer.allocateDirect(arr.size * 4).order(ByteOrder.nativeOrder())
-            .asFloatBuffer().apply {
-                put(arr)
-                position(0)
-            }
+        return mb.toArray()
     }
 
     private fun createProgram(vs: String, fs: String): Int {

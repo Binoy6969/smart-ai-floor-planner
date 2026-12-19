@@ -3,7 +3,7 @@
 ## App identity
 - **App name:** Smart AI Floor Planner (22 characters — fits Play/Indus 30-char title limit)
 - **Package:** com.smartaifloorplanner.app
-- **Version:** 1.4.1 (versionCode 6)
+- **Version:** 1.5.0 (versionCode 7)
 - **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
 - **Price:** Free
 - **Contains ads:** No
@@ -156,6 +156,15 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Complete Data Safety, Content Rating, Ads, Target Audience declarations.
 - [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
 - [ ] After production rollout, increment `versionCode` for every future update.
+
+## Release notes (version 1.5.0)
+Smart AI Floor Planner 1.5.0 — a full set of original Pro Tools (service plans, layer exports, DXF, GLB, blueprint, listing, animated GIF), still 100% free with no ads or subscriptions:
+- Service plans: deterministic Electrical / Plumbing / Lighting schematics for a floor (load, circuits, legend, notes) rendered over the plan PNG
+- Layer exports: base / walls / openings / furniture / labels PNGs plus a composite, all from one plan frame
+- CAD export: original ASCII DXF (R12) with WALLS / OPENINGS / FURNITURE / LABELS layers (rooms, partitions, openings, furniture footprints, labels, dimensions)
+- 3D model export: original glTF 2.0 binary (.glb) reusing the 3D scene mesh with positions, normals and vertex colours (ground excluded)
+- Blueprint sheet and real-estate listing sheet renders (A4-style, title block / stats / room schedule)
+- Animated GIFs: 2D plan turntable and a 12-angle 3D turntable captured from the 3D view (looping, pure-Kotlin GIF encoder)
 
 ## Release notes (version 1.4.1)
 Smart AI Floor Planner 1.4.1 — rooftop design, catalog fixes and polish, still 100% free with no ads or subscriptions:

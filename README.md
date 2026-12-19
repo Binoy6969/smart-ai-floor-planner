@@ -4,7 +4,7 @@
 No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and every export are 100% free.
 
 - **Package:** `com.smartaifloorplanner.app`
-- **Version:** 1.4.1 (versionCode 6) · Android 7.0+ (API 24)
+- **Version:** 1.5.0 (versionCode 7) · Android 7.0+ (API 24)
 - **Tech:** Kotlin + Jetpack Compose, single module, no third-party UI or analytics libraries
 - **Download:** [Releases](../../releases) — APK + AAB
 - **Privacy policy:** https://binoy6969.github.io/Binoy6969/
@@ -35,6 +35,7 @@ No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and ever
 - **AI Moodboard** — shareable 1080×1440 concept board generated on-device (palette, floor finish, mini plan, design notes, key pieces, indicative cost); save PNG, share or export PDF, no watermark
 - **Exports (all free)** — PDF of all floors, 2D plan PNGs with curved walls, dimensions and floor patterns, professional plan sheet with title block/legend/scale bar (PNG/share), 3D render PNG, 360° panorama strip, OBJ 3D model, CSV, project JSON, cost-estimate PNG/PDF, AI moodboard PNG/PDF
 - **AI assistant** — built-in offline command engine with natural-language plan editing (whole-home design with pooja room / study / balcony / rooftop terrace / parking / family-size bedrooms, makeover/restyle/redesign, plan check with score breakdown, vastu & feng shui zone guidance, style comparison, pet-friendly and wheelchair-accessible adaptations, lighting moods, roof type/colour/pitch/overhang, curved partition walls, pinned dimensions, floor finishes and cost estimates); optional user-supplied OpenAI-compatible cloud model (OpenAI, OpenRouter, Groq, Ollama, custom endpoint) with the API key encrypted via Android Keystore
+- **Pro Tools (new)** — offline service plans (Electrical / Plumbing / Lighting schematics with symbols, circuits, legend and notes), per-layer exports (base / walls / openings / furniture / labels plus a composite), ASCII DXF (R12) CAD export, glTF 2.0 (.glb) 3D model with vertex colours, blueprint sheet, real-estate listing sheet, and animated GIFs (2D plan turntable + 12-angle 3D turntable) — all free, offline, no accounts
 - **In-app Help & Guide** — step-by-step manual for every tool, AI commands and cloud setup
 
 ## Privacy
