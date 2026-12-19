@@ -7,6 +7,7 @@ import android.util.Base64
 import com.smartaifloorplanner.app.data.AiDesigner
 import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.CatalogItem
+import com.smartaifloorplanner.app.data.DimensionLine
 import com.smartaifloorplanner.app.data.Estimate
 import com.smartaifloorplanner.app.data.Finishes
 import com.smartaifloorplanner.app.data.Furnish
@@ -16,8 +17,10 @@ import com.smartaifloorplanner.app.data.Partition
 import com.smartaifloorplanner.app.data.PlanLabel
 import com.smartaifloorplanner.app.data.PlacedItem
 import com.smartaifloorplanner.app.data.Project
+import com.smartaifloorplanner.app.data.RoofStyles
 import com.smartaifloorplanner.app.data.Room
 import com.smartaifloorplanner.app.data.colorNameArgb
+import com.smartaifloorplanner.app.data.curveLength
 import com.smartaifloorplanner.app.data.templateProject
 import com.smartaifloorplanner.app.data.usedFloorCount
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +38,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -191,8 +195,8 @@ class Assistant(private val context: Context) {
             "• \"Add a sofa to the bedroom\" / \"Paint the walls blue\" / \"Make the room 5x4\"\n" +
             "• \"Add a pooja room\" / \"Add a study room\" / \"Add a balcony\" / \"Add parking\"\n" +
             "• \"Add a kitchen\" or \"Add a corridor\" / \"Flip the doors outward\"\n" +
-            "• \"Add a partition wall\" or \"Add a label Living area\" / \"Add a floor\"\n" +
-            "• \"Add a roof for 3D\" or \"Remove the roof\"\n" +
+            "• \"Add a partition wall\" or \"Add a curved partition wall\" / \"Add a label Living area\" / \"Add a dimension\" / \"Add a floor\"\n" +
+            "• \"Add a hip roof with 40 degree pitch\" or \"Remove the roof\"\n" +
             "• \"Estimate my project cost\" — free BOQ estimate\n" +
             "• \"What's in my project?\"\n" +
             "You can also enable a cloud AI model in Settings (optional, uses your own key)."
@@ -213,24 +217,59 @@ class Assistant(private val context: Context) {
             return AssistantReply(
                 "Hi! I'm your free Smart AI Floor Planner assistant. I can design rooms, add furniture, doors, windows, " +
                     "stairs and corridors, flip door swings, add partition walls, labels and floors, change colors, resize rooms, " +
-                    "add or remove a gabled 3D roof, estimate project cost and answer questions. " +
+                    "add a gabled / hip / shed / flat 3D roof with custom pitch, colour and overhang, draw curved partition walls, pin dimensions, estimate project cost and answer questions. " +
                     "Try: \"Design my bedroom\", \"Add a corridor\", \"Flip the doors outward\" or \"Estimate my project cost\".",
                 project
             )
         }
 
-        // Gabled roof for 3D
+        // Roof for 3D: on/off, type (gabled/hip/shed/flat), colour, pitch & overhang
         if (Regex("\\broof\\b|\\brooftop\\b").containsMatchIn(t)) {
             val off = Regex("\\b(off|remove|delete|hide|disable|without|no|stop)\\b").containsMatchIn(t)
             val on = Regex("\\b(on|add|enable|show|put|create|build|with|give|turn on|need|want)\\b").containsMatchIn(t)
-            if (on || off) {
-                val p = project.copy(roofEnabled = !off, updatedAt = System.currentTimeMillis())
+            val typeHit = RoofStyles.types.firstOrNull { Regex("\\b${it.id}\\b").containsMatchIn(t) || t.contains(it.label.lowercase()) }
+            val colorHit = RoofStyles.colors.firstOrNull { t.contains(it.first.lowercase()) }?.second
+            val pitchHit = Regex("(?:pitch|slope|angle)\\s*(?:of|to|at|=)?\\s*(\\d{1,2})\\s*°?").find(t)?.groupValues?.get(1)?.toFloatOrNull()
+            val overhangHit = Regex("(?:overhang|eaves?)\\s*(?:of|to|at|=)?\\s*(\\d+(?:\\.\\d+)?)\\s*(cm|m)?").find(t)?.let { m ->
+                val v = m.groupValues[1].toFloatOrNull()
+                if (v == null) null else if (m.groupValues[2] == "m" || v < 5f) v * 100f else v
+            }
+            if (off && typeHit == null && colorHit == null && pitchHit == null && overhangHit == null) {
+                return AssistantReply("Removed the roof from the 3D view.", project.copy(roofEnabled = false, updatedAt = System.currentTimeMillis()))
+            }
+            if (typeHit != null || colorHit != null || pitchHit != null || overhangHit != null || on) {
+                val updated = project.copy(
+                    roofEnabled = true,
+                    roofType = typeHit?.id ?: project.roofType,
+                    roofColor = colorHit ?: project.roofColor,
+                    roofPitch = (pitchHit ?: project.roofPitch).coerceIn(10f, 60f),
+                    roofOverhang = (overhangHit ?: project.roofOverhang).coerceIn(0f, 150f),
+                    updatedAt = System.currentTimeMillis()
+                )
+                val cName = RoofStyles.colors.firstOrNull { it.second == updated.roofColor }?.first ?: "custom"
                 return AssistantReply(
-                    if (!off) "🏠 Added a gabled roof over the top floor. Switch to 3D to see it — and try 🔄 Tour for an auto-rotating view."
-                    else "Removed the roof from the 3D view.",
-                    p
+                    "🏠 3D roof set to ${RoofStyles.label(updated.roofType)} style • ${updated.roofPitch.toInt()}° pitch • ${String.format(Locale.US, "%.0f", updated.roofOverhang)} cm overhang • $cName colour. Switch to 3D to see it, or open ⚙️ Project settings → Roof.",
+                    updated
                 )
             }
+        }
+
+        // Pinned dimension annotation
+        if (Regex("\\b(dimension|dimensions|dim|measure line|annotation)\\b").containsMatchIn(t) &&
+            Regex("\\b(add|place|put|draw|create|pin|insert|show|make)\\b").containsMatchIn(t)
+        ) {
+            val room = pickRoom(project, t, null) ?: project.rooms.firstOrNull()
+            val floor = room?.floor ?: 0
+            val dim = if (room != null) {
+                val inset = 28f
+                DimensionLine(floor = floor, x1 = room.x, y1 = room.y - inset, x2 = room.x + room.w, y2 = room.y - inset)
+            } else {
+                DimensionLine(floor = floor, x1 = 0f, y1 = 0f, x2 = 300f, y2 = 0f)
+            }
+            return AssistantReply(
+                String.format(Locale.US, "📐 Pinned a %.2f m dimension on Floor %d. Drag it to move or drag an end to change what it measures — it stays in every export.", dim.length / 100f, floor + 1),
+                project.copy(dimensions = project.dimensions + dim, updatedAt = System.currentTimeMillis())
+            )
         }
 
         // Cost / BOQ question
@@ -256,7 +295,7 @@ class Assistant(private val context: Context) {
         if (t.contains("clear") || t.contains("empty the") || Regex("\\bdelete all\\b").containsMatchIn(t)) {
             return when {
                 saysAll(t) || t.contains("project") -> {
-                    AssistantReply("Cleared the whole project. Start fresh!", project.copy(rooms = emptyList(), items = emptyList(), openings = emptyList(), partitions = emptyList(), labels = emptyList(), floorCount = 1))
+                    AssistantReply("Cleared the whole project. Start fresh!", project.copy(rooms = emptyList(), items = emptyList(), openings = emptyList(), partitions = emptyList(), labels = emptyList(), dimensions = emptyList(), floorCount = 1))
                 }
                 t.contains("furniture") || t.contains("items") || t.contains("item") || t.contains("empty the") -> {
                     AssistantReply("Removed all furniture from the project.", project.copy(items = emptyList()))
@@ -314,6 +353,28 @@ class Assistant(private val context: Context) {
             }, updatedAt = System.currentTimeMillis())
             val desc = when (setSide) { true -> "outward"; false -> "inward"; else -> "to the other side" }
             return AssistantReply("Flipped $flipped door(s) to swing $desc. The plan redraws the swing arc immediately.", proj)
+        }
+
+        // Add curved / bent partition wall
+        if (Regex("\\b(curved|curve|bent|arc|quarter[- ]circle)\\b").containsMatchIn(t) &&
+            Regex("\\b(add|draw|create|make|new|place|put|build)\\b").containsMatchIn(t) &&
+            Regex("\\b(partition|wall|walls|divider)\\b").containsMatchIn(t)
+        ) {
+            val room = pickRoom(project, t, null) ?: project.rooms.firstOrNull()
+            if (room == null) return AssistantReply("Add a room first and I'll place a curved partition wall inside it.", project)
+            val len = (room.w - 60f).coerceIn(80f, 520f)
+            val bulge = Regex("(?:bulge|bend|curve)\\s*(?:of|by|to|=)?\\s*(\\d{1,3})").find(t)?.groupValues?.get(1)?.toFloatOrNull()
+                ?.coerceIn(20f, 140f) ?: 55f
+            val part = Partition(
+                floor = room.floor,
+                x1 = room.cx - len / 2f, y1 = room.cy,
+                x2 = room.cx + len / 2f, y2 = room.cy,
+                bulge = bulge
+            )
+            return AssistantReply(
+                String.format(Locale.US, "Added a curved partition wall in the %s (arc ≈ %.2f m). Drag the ◉ midpoint handle on the plan to adjust the curve, or use the 🌙 Curve slider.", room.name, part.curveLength() / 100f),
+                project.copy(partitions = project.partitions + part, updatedAt = System.currentTimeMillis())
+            )
         }
 
         // Add CAD partition wall
@@ -1061,7 +1122,7 @@ class Assistant(private val context: Context) {
                 "Be concise and friendly (max 3 short sentences). " +
                 "Current project: ${project.name}. Rooms: ${projectSummary(project)}. " +
                 "You can control the app by adding ONE final line starting with 'CMD: ' with commands separated by ' | '. " +
-                "Commands: add <item> to <room> (item may be a door/window/stairs/structure/outdoor item); remove <item>; design <room>; design a <style> 2BHK apartment (studio/1BHK/2BHK/3BHK/4BHK/duplex/villa); design a 12x14 <room> in <style> style; makeover in <style> style; refurnish in <style> style; analyze plan; add room <name> (bedroom, living room, kitchen, bathroom, office, corridor); add floor; flip doors outward|inward; flip door hinge; add partition wall; add label <text>; walls <color>; floor <color|wood|tile|carpet|marble|terrazzo|herringbone>; resize <room> <W>x<H> m; rotate <item>; roof on|off; lighting day|golden|night|studio|cozy; clear items; clear all. " +
+                "Commands: add <item> to <room> (item may be a door/window/stairs/structure/outdoor item); remove <item>; design <room>; design a <style> 2BHK apartment (studio/1BHK/2BHK/3BHK/4BHK/duplex/villa); design a 12x14 <room> in <style> style; makeover in <style> style; refurnish in <style> style; analyze plan; add room <name> (bedroom, living room, kitchen, bathroom, office, corridor); add floor; flip doors outward|inward; flip door hinge; add partition wall; add label <text>; walls <color>; floor <color|wood|tile|carpet|marble|terrazzo|herringbone>; resize <room> <W>x<H> m; rotate <item>; add curved partition wall; add dimension; roof on|off|gabled|hip|shed|flat|pitch 40|overhang 40cm; lighting day|golden|night|studio|cozy; clear items; clear all. " +
                 "Only add a CMD line when the user asks for an edit. " +
                 "Catalog items: $catalogList."
             val messages = JSONArray()

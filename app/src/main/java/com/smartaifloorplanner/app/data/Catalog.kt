@@ -286,7 +286,28 @@ object Catalog {
         CatalogItem("grab_bar", "Grab Bar", "Bath", "\u267F", 45f, 8f, 6f,
             listOf(0xFFCFD8DC.toInt(), 0xFFECEFF1.toInt(), 0xFFB0BEC5.toInt())),
         CatalogItem("ev_charger", "EV Charger", "Appliances", "\u26A1", 25f, 12f, 40f,
-            listOf(0xFFECEFF1.toInt(), 0xFF37474F.toInt(), 0xFF80DEEA.toInt()))
+            listOf(0xFFECEFF1.toInt(), 0xFF37474F.toInt(), 0xFF80DEEA.toInt())),
+        // Landscape & exterior additions (original shapes/colours)
+        CatalogItem("gazebo", "Gazebo", "Outdoor", "\u26FA", 320f, 320f, 270f,
+            listOf(0xFF8D6E63.toInt(), 0xFFECEFF1.toInt(), 0xFF80CBC4.toInt(), 0xFFD7CCC8.toInt())),
+        CatalogItem("pergola", "Pergola", "Outdoor", "\uD83C\uDFD5\uFE0F", 320f, 260f, 250f,
+            listOf(0xFF8D6E63.toInt(), 0xFFA1887F.toInt(), 0xFF607D8B.toInt(), 0xFFECEFF1.toInt())),
+        CatalogItem("outdoor_sofa", "Outdoor Sofa", "Outdoor", "\uD83D\uDECB\uFE0F", 180f, 85f, 75f,
+            listOf(0xFF80CBC4.toInt(), 0xFFD7CCC8.toInt(), 0xFF90A4AE.toInt(), 0xFF8D6E63.toInt())),
+        CatalogItem("outdoor_kitchen", "Outdoor Kitchen", "Outdoor", "\uD83C\uDF73", 220f, 70f, 90f,
+            listOf(0xFF90A4AE.toInt(), 0xFF8D6E63.toInt(), 0xFF37474F.toInt(), 0xFFECEFF1.toInt())),
+        CatalogItem("pathway", "Garden Path", "Outdoor", "\uD83E\uDDF1", 90f, 40f, 3f,
+            listOf(0xFFBCAAA4.toInt(), 0xFFD7CCC8.toInt(), 0xFF90A4AE.toInt(), 0xFFA1887F.toInt())),
+        CatalogItem("pond", "Garden Pond", "Outdoor", "\uD83D\uDCA7", 260f, 180f, 10f,
+            listOf(0xFF4FC3F7.toInt(), 0xFF4DD0E1.toInt(), 0xFF80DEEA.toInt(), 0xFF26A69A.toInt())),
+        CatalogItem("fountain", "Fountain", "Outdoor", "\u26F2", 120f, 120f, 140f,
+            listOf(0xFFB0BEC5.toInt(), 0xFFCFD8DC.toInt(), 0xFF90A4AE.toInt(), 0xFF80DEEA.toInt())),
+        CatalogItem("garden_light", "Garden Light", "Outdoor", "\uD83C\uDFEE", 20f, 20f, 60f,
+            listOf(0xFF455A64.toInt(), 0xFF37474F.toInt(), 0xFF8D6E63.toInt(), 0xFFECEFF1.toInt())),
+        CatalogItem("wall_panel", "Wall Panel", "Decor", "\uD83D\uDDBC\uFE0F", 120f, 4f, 200f,
+            listOf(0xFFD7CCC8.toInt(), 0xFFA1887F.toInt(), 0xFF607D8B.toInt(), 0xFFECEFF1.toInt())),
+        CatalogItem("shoe_cabinet", "Shoe Cabinet", "Storage", "\uD83D\uDC5F", 100f, 35f, 100f,
+            listOf(0xFFD7CCC8.toInt(), 0xFF8D6E63.toInt(), 0xFFECEFF1.toInt(), 0xFF607D8B.toInt()))
     )
 
     val categories: List<String> = listOf("All") + items.map { it.category }.distinct()
@@ -345,7 +366,13 @@ object Catalog {
             "mandir" to "pooja_mandir", "puja" to "pooja_mandir", "pooja" to "pooja_mandir", "temple" to "pooja_mandir",
             "diya" to "diya_stand", "lamp stand" to "diya_stand", "yoga mat" to "meditation_mat", "meditation" to "meditation_mat",
             "pet bed" to "pet_bed", "dog bed" to "pet_bed", "cat bed" to "pet_bed", "car" to "car",
-            "grab bar" to "grab_bar", "handrail" to "grab_bar", "ev charger" to "ev_charger", "charger" to "ev_charger"
+            "grab bar" to "grab_bar", "handrail" to "grab_bar", "ev charger" to "ev_charger", "charger" to "ev_charger",
+            "cabana" to "gazebo", "garden gazebo" to "gazebo", "pergola" to "pergola", "outdoor sofa" to "outdoor_sofa",
+            "garden sofa" to "outdoor_sofa", "outdoor kitchen" to "outdoor_kitchen", "bbq counter" to "outdoor_kitchen",
+            "garden path" to "pathway", "stepping stone" to "pathway", "pond" to "pond", "water feature" to "pond",
+            "water body" to "pond", "fountain" to "fountain", "garden light" to "garden_light", "pathway light" to "garden_light",
+            "wall panel" to "wall_panel", "panelling" to "wall_panel", "paneling" to "wall_panel",
+            "shoe cabinet" to "shoe_cabinet", "footwear" to "shoe_cabinet"
         )
         syn.entries.filter { t.contains(it.key) }.maxByOrNull { it.key.length }?.let { return byId[it.value] }
         return null

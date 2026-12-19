@@ -154,8 +154,16 @@ private fun newBlankProject(): Project {
 private fun SectionHeader(title: String, subtitle: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Bottom
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .width(5.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Brush.verticalGradient(listOf(Color(0xFF3B6BFF), Color(0xFF00B4D8))))
+        )
+        Spacer(Modifier.width(8.dp))
         Text(
             title,
             style = MaterialTheme.typography.titleMedium,
@@ -325,36 +333,30 @@ private fun AiHeroCard(
 }
 
 @Composable
-private fun QuickTile(
-    emoji: String,
-    label: String,
-    sub: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = modifier.clickable(onClick = onClick),
+private fun QuickTile(emoji: String, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFE3E9F5)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE1E8F7)),
+        shadowElevation = 1.dp
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 11.dp),
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(emoji, fontSize = 21.sp)
-            Spacer(Modifier.height(3.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(
-                sub,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp,
-                maxLines = 1
-            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFEEF3FF)),
+                contentAlignment = Alignment.Center
+            ) { Text(emoji, fontSize = 18.sp) }
+            Spacer(Modifier.height(6.dp))
+            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -819,30 +821,63 @@ fun HomeScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                title = {
-                    Column {
+            Surface(
+                color = Color.Transparent,
+                tonalElevation = 0.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(listOf(Color(0xFF122A66), Color(0xFF2B4DDB), Color(0xFF00A6C7))),
+                            RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
+                        )
+                        .statusBarsPadding()
+                        .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) { Text("🏠", fontSize = 22.sp) }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
                         Text(
                             "Smart AI Floor Planner",
+                            color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 19.sp,
+                            fontSize = 18.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            "Design • Decorate • 3D • AI — 100% free",
+                            "DESIGN  •  DECORATE  •  3D  •  AI",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Color(0xFFB9D4FF),
+                            letterSpacing = 1.1.sp,
                             maxLines = 1
                         )
                     }
-                },
-                actions = {
-                    TextButton(onClick = { showHelp = true }) { Text("❓ Help") }
-                    TextButton(onClick = { showSettings = true }) { Text("⚙️ Settings") }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.White.copy(alpha = 0.16f),
+                        modifier = Modifier.clickable { showHelp = true }
+                    ) {
+                        Text("❓", modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp), fontSize = 15.sp)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.White.copy(alpha = 0.16f),
+                        modifier = Modifier.clickable { showSettings = true }
+                    ) {
+                        Text("⚙️", modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp), fontSize = 15.sp)
+                    }
                 }
-            )
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -1231,59 +1266,125 @@ fun HomeScreen(
 
 @Composable
 private fun NewProjectSheet(unit: LengthUnit, onCreate: (Project) -> Unit) {
+    val ideas = listOf(
+        "Modern 2BHK apartment" to "🏙️",
+        "Scandinavian 1BHK" to "🌿",
+        "Luxury 3BHK" to "💎",
+        "Japandi living room" to "🎋",
+        "Two-storey duplex" to "🏢"
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(bottom = 24.dp)
+            .padding(bottom = 28.dp)
     ) {
-        Text("✨ New project", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        Text(
-            "Pick a starting point — every option is free and fully editable.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(12.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF3B6BFF), Color(0xFF00B4D8))))
-                .clickable { onCreate(newBlankProject()) }
-        ) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.22f)),
-                    contentAlignment = Alignment.Center
-                ) { Text("📝", fontSize = 24.sp) }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Blank project", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text(
-                        "Start with one empty room and draw your own layout on the grid",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.9f)
-                    )
-                }
-                Text("→", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF24337F), Color(0xFF6C4DFF)))),
+                contentAlignment = Alignment.Center
+            ) { Text("＋", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Start a new project", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                Text("Pick a starting point — every option is free and editable", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Surface(shape = RoundedCornerShape(50), color = Color(0xFFEEF3FF)) {
+                Text("ALL FREE", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF2447C9))
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Text("🏡 One-room templates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1.25f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF24337F), Color(0xFF3B6BFF), Color(0xFF00B4D8))))
+                    .clickable { onCreate(newBlankProject()) }
+                    .padding(16.dp)
+            ) {
+                Text("📝", fontSize = 26.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("Blank canvas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text("One empty room + grid — draw your own layout", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.86f))
+                Spacer(Modifier.height(10.dp))
+                Surface(shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.2f)) {
+                    Text("Start drawing →", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFFEC4899))))
+                        .clickable { onCreate(AiDesigner.design("Design a modern 2BHK apartment", null)) }
+                        .padding(14.dp)
+                ) {
+                    Text("✨", fontSize = 20.sp)
+                    Text("AI quick home", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text("2BHK in one tap", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.86f))
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF0F766E), Color(0xFF22C55E))))
+                        .clickable { onCreate(Gallery.build(Gallery.designs.random())) }
+                        .padding(14.dp)
+                ) {
+                    Text("🎲", fontSize = 20.sp)
+                    Text("Surprise me", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text("Random gallery plan", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.86f))
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("💡 Start with an AI idea", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(8.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(ideas) { (text, emoji) ->
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFFF1F5FF),
+                    border = BorderStroke(1.dp, Color(0xFFD6E0FB)),
+                    modifier = Modifier.clickable { onCreate(AiDesigner.design(text, null)) }
+                ) {
+                    Text("$emoji $text", modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E3A8A))
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🏡 One-room templates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            Text("${ProjectStore.templateKinds.size} starters", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(ProjectStore.templateKinds, key = { it.name }) { info ->
                 TemplateCard(info = info, unit = unit, onClick = { onCreate(templateProject(info)) })
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Text("🖼️ Gallery designs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🖼️ Gallery designs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            Text("${Gallery.designs.size} complete plans", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text(
-            "Complete multi-room & multi-floor plans with furniture, doors and stairs",
+            "Multi-room & multi-floor plans with furniture, doors and stairs",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1351,12 +1452,31 @@ private fun SettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("⚙️ Settings") },
+        containerColor = Color(0xFFF4F7FF),
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF24337F), Color(0xFF6C4DFF)))),
+                    contentAlignment = Alignment.Center
+                ) { Text("⚙️", fontSize = 18.sp) }
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text("Settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                    Text("Units, AI connection & privacy", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Surface(shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, Color(0xFFE1E8F7))) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("📐 Measurement units", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1373,7 +1493,12 @@ private fun SettingsDialog(
                         )
                     }
                 }
+                Text("Applies to every plan, 3D view and export on this device.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                }
                 Spacer(Modifier.height(4.dp))
+                Surface(shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(1.dp, Color(0xFFE1E8F7))) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("✨ AI Assistant & AI Studio", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
                     "The built-in AI Studio works fully offline and for free. Try:\n" +
@@ -1456,6 +1581,8 @@ private fun SettingsDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                }
+                }
             }
         },
         confirmButton = {

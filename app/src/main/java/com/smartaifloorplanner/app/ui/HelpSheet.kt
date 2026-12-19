@@ -64,8 +64,9 @@ private fun helpSections(): List<HelpSection> = listOf(
         "🧱", "CAD partition walls",
         listOf(
             "• Tap 🧱 Wall, then drag on the plan to draw an interior partition wall — snaps to 15° and 5 cm.",
+            "• Curved walls: select a partition and drag the ◉ midpoint handle sideways to bend it into a smooth arc, or use the 🌙 Curve slider in the property bar / Edit sheet (Straighten resets it).",
             "• Tap a partition to select it. Drag either endpoint to lengthen or reshape it; drag the middle to move it.",
-            "• Property bar: ⟳ Rotate 90°, ✏️ Edit thickness / height / colour, 🗑 Delete. Partitions appear in 2D, 3D and exports."
+            "• Property bar: ⟳ Rotate 90°, ✏️ Edit thickness / height / colour / curve, 🗑 Delete. Curved partitions render as segmented arcs in 3D and exports."
         )
     ),
     HelpSection(
@@ -79,13 +80,13 @@ private fun helpSections(): List<HelpSection> = listOf(
         )
     ),
     HelpSection(
-        "🛋️", "Furniture catalog (118 free items)",
+        "🛋️", "Furniture catalog (128 free items)",
         listOf(
-            "• Tap 🛋️ Catalog to slide open the inline catalog over the bottom of the plan — browse all 118 items across 14 categories, all free, no locked items.",
+            "• Tap 🛋️ Catalog to slide open the inline catalog over the bottom of the plan — browse all 128 items across 14 categories, all free, no locked items.",
             "• Search by name, tap a category chip, or switch between All, ★ Favorites and Recent. Tap ☆ on any card to save it as a favorite (stored on your device).",
             "• Every card shows real measurements W×D×H plus floor footprint (doors & windows show W×H and sill height) in your chosen unit — tap the 📏 unit chip to change units everywhere.",
             "• Tap a card to auto-place it in the selected room, or long-press a card and drag it onto the plan: furniture drops exactly where your finger is (clamped inside the room) and doors/windows snap to the nearest wall.",
-            "• New items include Pooja Mandir, Diya Stand, Meditation Mat, Pet Bed, Car, Grab Bar and EV Charger — plus stairs, spiral stairs, columns, railing, elevator and fireplace. Tap 🪜 Stairs on the toolbar to drop a staircase straight into the current room.",
+            "• New in v1.4.0: Gazebo, Pergola, Outdoor Sofa, Outdoor Kitchen, Pathway, Pond, Fountain, Garden Light, Wall Panel and Shoe Cabinet — joining Pooja Mandir, Diya Stand, Meditation Mat, Pet Bed, Car, Grab Bar, EV Charger, stairs, spiral stairs, columns, railing, elevator and fireplace. Tap 🪜 Stairs on the toolbar to drop a staircase straight into the current room.",
             "• Drag a selected item to move it. Drag the blue corner handles to resize; drag the orange dot to rotate (5° steps).",
             "• Property bar: − Smaller / ＋ Bigger, ✏️ Size & colour for exact width, depth, height, rotation presets, catalog size reference and ↺ Reset size, colour swatches and a 🎨 Custom HSV colour picker, ⧉ Copy, 🗑 Delete."
         )
@@ -94,7 +95,8 @@ private fun helpSections(): List<HelpSection> = listOf(
         "🏷️", "Labels & measurements",
         listOf(
             "• Tap 🏷️ Label and tap the plan to add a text label. Select it to drag or open ✏️ Edit (text, size, colour).",
-            "• Tap 📏 Measure and drag between two points to read the distance — also works as a ruler over furniture and walls.",
+            "• Tap 📐 Dim and drag between two points to pin a permanent dimension annotation — drag it to move or drag either endpoint to change what it measures. Pinned dimensions appear in 2D, 3D-aware exports, PNG, PDF, plan sheets, OBJ notes and CSV.",
+            "• Tap 📏 Measure and drag between two points to read a quick on-screen distance — also works as a ruler over furniture and walls.",
             "• Every room shows its width × height and area; every door, window and partition shows its live dimension.",
             "• Tap the 📏 unit chip (top-left, e.g. ft) to cycle metres → centimetres → feet → inches everywhere in the app."
         )
@@ -112,7 +114,7 @@ private fun helpSections(): List<HelpSection> = listOf(
         "🖼️", "Templates, gallery & projects",
         listOf(
             "• Home screen templates (10): Studio Apartment, Cozy Living Room, Bedroom, Home Office, Kitchen & Dining, Bathroom Retreat, Corridor & Hall, Kids Room, Dining Room, Balcony Terrace.",
-            "• Gallery designs (in ⋮ or on home): Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café, L-Shaped 2BHK, Terrace Villa (2 floors + roof), Yoga Studio, Boutique Hotel Suite, Startup Studio Office.",
+            "• Gallery designs (in ⋮ or on home): Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café, L-Shaped 2BHK, Terrace Villa (2 floors + hip roof), Yoga Studio, Boutique Hotel Suite, Startup Studio Office, Garden Retreat Villa (curved wall + gazebo + pond), Courtyard Haveli (2 floors + fountain + shed roof) and Minimal Penthouse (flat roof + curved glass wall).",
             "• Loading a gallery design replaces the current plan — Undo ↶ immediately restores your previous plan.",
             "• Home → your project card: open, ⧉ Duplicate or 🗑 Delete (asks for confirmation). Everything is stored on your device.",
             "• 📥 Import .json on the My projects header imports a project file exported from this app (or shared with you) as a new project with a fresh ID."
@@ -137,10 +139,10 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• \"Add a kitchen\" · \"Add a bathroom\" · \"Add a corridor\" — new rooms with sensible size and openings.",
             "• \"Paint the walls blue\" · \"Paint all walls white\" · \"Change the floor to oak wood\" · \"Make the sofa green\".",
             "• \"Flip the doors outward\" · \"Flip doors inward\" · \"Flip the door hinge\".",
-            "• \"Add a partition wall\" · \"Add a label Living area\" · \"Add a floor\" · \"Make the room 5x4\" · \"Rotate the sofa left\".",
+            "• \"Add a partition wall\" · \"Add a curved partition wall\" · \"Add a label Living area\" · \"Add a dimension\" · \"Add a floor\" · \"Make the room 5x4\" · \"Rotate the sofa left\".",
             "• \"Remove the sofa\" · \"Remove the kitchen\" · \"Clear furniture\" · \"Clear all\" · \"Rename the project to My Home\".",
             "• \"What's in my project?\" — lists every room, item and opening.",
-            "• \"Add a roof for 3D\" · \"Remove the roof\" — toggles the gabled roof on the top floor.",
+            "• \"Add a roof for 3D\" · \"Add a hip roof with 40 degree pitch\" · \"Make the roof slate colour\" · \"Set eave overhang 50 cm\" · \"Remove the roof\" — controls the 3D roof shape, colour, pitch and overhang.",
             "• \"Estimate my project cost\" — returns a free offline BOQ cost estimate. Floor commands also understand marble, terrazzo, herringbone and checker."
         )
     ),
@@ -178,7 +180,7 @@ private fun helpSections(): List<HelpSection> = listOf(
     HelpSection(
         "🧵", "Trace image under the plan",
         listOf(
-            "• Open ⋮ → 🧵 Trace image over plan to pick a floor-plan photo, scan or sketch. The app copies it to private storage, so no storage permission is needed.",
+            "• Open ⋮ → 🧵 Trace image over plan to pick a floor-plan photo, scan or sketch — or a single-page PDF plan (⋮ → 📄 Import PDF / image plan as trace). Images are copied to private storage and PDFs are rendered on-device with Android PdfRenderer, so no storage permission is needed.",
             "• The image appears beneath rooms and walls on the floor where you added it. Open ⋮ → 🧵 Trace image settings to adjust it.",
             "• Sliders: Opacity (5–100%), Width (height follows the picture's aspect ratio), Position X and Y. 🎯 Center and 📐 Fit to rooms place it for you.",
             "• Use 35–50% opacity, resize the trace to match one known wall, then draw rooms on top in ✏️ Room mode.",
@@ -213,6 +215,9 @@ private fun helpSections(): List<HelpSection> = listOf(
             "Open ⋮ → Save PDF / Images / Data exports:",
             "• Save PDF — all floors: every floor as a clean printable plan, saved to Downloads/Smart AI Floor Planner.",
             "• Share PDF — all floors: opens Android share sheet (Drive, Gmail, WhatsApp…).",
+            "• 📋 Save plan sheet with title block / 📤 Share plan sheet: professional A4-style sheet with drawing frame, north arrow, legend, graphic scale bar and title block (project, floor, carpet area, units, date) — free, no watermark.",
+            "• 🌐 Save 360° four-view panorama: in 3D, captures four yaw angles (0°/90°/180°/270°) and saves a combined panorama strip to Pictures.",
+            "• 🎨 Style palette from photo: extracts up to 6 dominant colours from any interior photo on-device and applies them to walls, floors and furniture accents (or all at once).",
             "• Save Floor N plan PNG / Save all floors PNG: renders 2D plans to Pictures/Smart AI Floor Planner (Android 10+) or app storage.",
             "• Share floor plan PNG, Save 3D render PNG (from the 3D view, 📷 Render 3D), Export 3D model (.obj, all floors), Export CSV (rooms, walls, openings, items), Share project file (.json).",
             "• If a save fails the app shows the exact error message in a toast — check free space and storage permissions."
@@ -226,7 +231,8 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Tap 📷 Render 3D to save a PNG of the current 3D angle for free.",
             "• Tap 🔄 Tour for an auto-rotating 360° view (⏸ Tour stops it).",
             "• Tap the 💡 Mood bar in 3D (or ⋮ → Project settings) to switch between Day, Golden, Night, Studio and Cozy lighting — sky colour, sun angle and warm/cool tint update live.",
-            "• Turn on 🏠 Gabled roof in ⋮ → Project settings to add a gabled roof with ridge cap over the top floor."
+            "• Open ⋮ → ⚙️ Project settings → Roof: turn the roof on/off, choose Gabled, Hip, Shed or Flat, pick from 8 roof colours, and set pitch (10–60°) and eave overhang (0–150 cm).",
+            "• 🌐 360° four-view panorama in ⋮ captures the 3D view at four angles and saves a combined strip image."
         )
     ),
     HelpSection(
@@ -237,7 +243,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Privacy & data safety dialog is in Home → ⚙️ Settings → 🔒 Privacy.",
             "• Support, comments & bug reports: dethlive@gmail.com",
             "• Privacy policy: https://binoy6969.github.io/Binoy6969/",
-            "• Smart AI Floor Planner 1.3.0 — 100% free, made for Android 7.0+."
+            "• Smart AI Floor Planner 1.4.0 — 100% free, made for Android 7.0+."
         )
     )
 )
@@ -304,7 +310,7 @@ fun HelpSheetContent() {
             item {
                 SelectionContainer {
                     Text(
-                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner 1.3.0",
+                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner 1.4.0",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)

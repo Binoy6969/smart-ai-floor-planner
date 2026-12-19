@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Path
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.CatalogItem
+import com.smartaifloorplanner.app.data.DimensionLine
 import com.smartaifloorplanner.app.data.Finishes
 import com.smartaifloorplanner.app.data.LengthUnit
 import com.smartaifloorplanner.app.data.Opening
@@ -56,9 +58,14 @@ import com.smartaifloorplanner.app.data.PlacedItem
 import com.smartaifloorplanner.app.data.Project
 import com.smartaifloorplanner.app.data.Room
 import com.smartaifloorplanner.app.data.bounds
+import com.smartaifloorplanner.app.data.bulgeToward
 import com.smartaifloorplanner.app.data.clampPos
+import com.smartaifloorplanner.app.data.curveLength
+import com.smartaifloorplanner.app.data.curveMidpoint
+import com.smartaifloorplanner.app.data.curvePoints
 import com.smartaifloorplanner.app.data.formatArea
 import com.smartaifloorplanner.app.data.formatLenShort
+import com.smartaifloorplanner.app.data.hitTestDimension
 import com.smartaifloorplanner.app.data.hitTestLabel
 import com.smartaifloorplanner.app.data.hitTestOpening
 import com.smartaifloorplanner.app.data.hitTestPartition
@@ -80,7 +87,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import java.io.File
 
-enum class EditorMode { Select, Room, Wall, Label, Measure }
+enum class EditorMode { Select, Room, Wall, Label, Dimension, Measure }
 
 /** Live 2D plan viewport: world (cm) -> screen pixels via `originInWindow + offset + world * scale`. */
 data class PlanViewport(
@@ -99,6 +106,8 @@ data class PlanViewport(
 private data class OpeningDrag(val opening: Opening, val room: Room, val wall: Int)
 private data class OpeningPlacement(val room: Room, val wall: Int, val pos: Float)
 private data class PartitionDrag(val partition: Partition, val endpoint: Int, val startWorld: Offset)
+private data class PartitionBendDrag(val partition: Partition)
+private data class DimensionDrag(val dimension: DimensionLine, val startWorld: Offset, val endpoint: Int)
 private data class LabelDrag(val label: PlanLabel, val startWorld: Offset)
 private data class OpeningResizeDrag(val opening: Opening, val room: Room, val end: Int)
 private data class ItemResizeDrag(val item: PlacedItem, val sx: Float, val sy: Float)
@@ -132,11 +141,13 @@ fun PlanCanvas(
     selectedOpeningId: String?,
     selectedPartitionId: String?,
     selectedLabelId: String?,
+    selectedDimensionId: String?,
     onSelectItem: (String?) -> Unit,
     onSelectRoom: (String?) -> Unit,
     onSelectOpening: (String?) -> Unit,
     onSelectPartition: (String?) -> Unit,
     onSelectLabel: (String?) -> Unit,
+    onSelectDimension: (String?) -> Unit,
     onAddRoom: (Room) -> Unit,
     onMoveItem: (String, Float, Float) -> Unit,
     onResizeItem: (String, Float, Float, Float, Float) -> Unit,
@@ -148,8 +159,11 @@ fun PlanCanvas(
     onPlaceOpening: (String, Int, Float) -> Unit,
     onAddPartition: (Partition) -> Unit,
     onMovePartition: (String, Float, Float, Float, Float) -> Unit,
+    onBendPartition: (String, Float) -> Unit,
     onAddLabel: (PlanLabel) -> Unit,
     onMoveLabel: (String, Float, Float) -> Unit,
+    onAddDimension: (DimensionLine) -> Unit,
+    onMoveDimension: (String, Float, Float, Float, Float) -> Unit,
     modifier: Modifier = Modifier,
     fitKey: Any? = null,
     onInteract: () -> Unit = {},
@@ -180,6 +194,8 @@ fun PlanCanvas(
     var wallPreview by remember { mutableStateOf<Pair<Offset, Offset>?>(null) }
     var measureA by remember { mutableStateOf<Offset?>(null) }
     var measureB by remember { mutableStateOf<Offset?>(null) }
+    var dimA by remember { mutableStateOf<Offset?>(null) }
+    var dimB by remember { mutableStateOf<Offset?>(null) }
 
     val curProject by rememberUpdatedState(project)
     val curUnit by rememberUpdatedState(unit)
@@ -191,11 +207,13 @@ fun PlanCanvas(
     val curSelectedOpening by rememberUpdatedState(selectedOpeningId)
     val curSelectedPartition by rememberUpdatedState(selectedPartitionId)
     val curSelectedLabel by rememberUpdatedState(selectedLabelId)
+    val curSelectedDimension by rememberUpdatedState(selectedDimensionId)
     val curOnSelectItem by rememberUpdatedState(onSelectItem)
     val curOnSelectRoom by rememberUpdatedState(onSelectRoom)
     val curOnSelectOpening by rememberUpdatedState(onSelectOpening)
     val curOnSelectPartition by rememberUpdatedState(onSelectPartition)
     val curOnSelectLabel by rememberUpdatedState(onSelectLabel)
+    val curOnSelectDimension by rememberUpdatedState(onSelectDimension)
     val curOnAddRoom by rememberUpdatedState(onAddRoom)
     val curOnMoveItem by rememberUpdatedState(onMoveItem)
     val curOnResizeItem by rememberUpdatedState(onResizeItem)
@@ -207,8 +225,11 @@ fun PlanCanvas(
     val curOnPlaceOpening by rememberUpdatedState(onPlaceOpening)
     val curOnAddPartition by rememberUpdatedState(onAddPartition)
     val curOnMovePartition by rememberUpdatedState(onMovePartition)
+    val curOnBendPartition by rememberUpdatedState(onBendPartition)
     val curOnAddLabel by rememberUpdatedState(onAddLabel)
     val curOnMoveLabel by rememberUpdatedState(onMoveLabel)
+    val curOnAddDimension by rememberUpdatedState(onAddDimension)
+    val curOnMoveDimension by rememberUpdatedState(onMoveDimension)
     val curOnInteract by rememberUpdatedState(onInteract)
 
     val fitSignature = "$activeFloor|$fitKey"
@@ -237,11 +258,15 @@ fun PlanCanvas(
             measureA = null
             measureB = null
         }
+        dimA = null
+        dimB = null
     }
 
     LaunchedEffect(activeFloor) {
         measureA = null
         measureB = null
+        dimA = null
+        dimB = null
         wallPreview = null
         placementPreview = null
     }
@@ -282,7 +307,9 @@ fun PlanCanvas(
                     var rotateItemDrag: ItemRotateDrag? = null
                     var resizeOpeningDrag: OpeningResizeDrag? = null
                     var dragPartition: PartitionDrag? = null
+                    var dragPartitionBend: PartitionBendDrag? = null
                     var dragLabel: LabelDrag? = null
+                    var dragDimension: DimensionDrag? = null
                     var roomStart: Offset? = null
                     var roomEnd: Offset? = null
                     var wallStartW: Offset? = null
@@ -309,6 +336,7 @@ fun PlanCanvas(
                             val selOpening = p0.openings.firstOrNull { it.id == curSelectedOpening }
                             val selOpeningRoom = selOpening?.let { p0.roomOf(it) }
                             val selPart = p0.partitions.firstOrNull { it.id == curSelectedPartition && it.floor == floor }
+                            val selDim = p0.dimensions.firstOrNull { it.id == curSelectedDimension && it.floor == floor }
                             val handleTol = max(12f, 22f / sc0)
                             val partEndTol = max(14f, 26f / sc0)
                             var handled = false
@@ -357,6 +385,28 @@ fun PlanCanvas(
                                 }
                             }
 
+                            // 3b) bend handle at the selected partition's curve midpoint
+                            if (!handled && selPart != null) {
+                                val mid = selPart.curveMidpoint()
+                                val dMid = hypot((downWorld.x - mid.first).toDouble(), (downWorld.y - mid.second).toDouble())
+                                if (dMid <= partEndTol) {
+                                    dragPartitionBend = PartitionBendDrag(selPart)
+                                    handled = true
+                                    curOnInteract()
+                                }
+                            }
+
+                            // 3c) endpoint handles of the selected dimension line
+                            if (!handled && selDim != null) {
+                                val d1 = hypot((downWorld.x - selDim.x1).toDouble(), (downWorld.y - selDim.y1).toDouble())
+                                val d2 = hypot((downWorld.x - selDim.x2).toDouble(), (downWorld.y - selDim.y2).toDouble())
+                                if (d1 <= handleTol || d2 <= handleTol) {
+                                    dragDimension = DimensionDrag(selDim, downWorld, if (d1 <= d2) 1 else 2)
+                                    handled = true
+                                    curOnInteract()
+                                }
+                            }
+
                             // 4) corner / edge handles of any room on the floor (works on first touch)
                             if (!handled) {
                                 var bestRoom: Room? = null
@@ -380,7 +430,7 @@ fun PlanCanvas(
                                 }
                                 if (bestRoom != null) {
                                     curOnSelectRoom(bestRoom.id)
-                                    curOnSelectItem(null); curOnSelectOpening(null); curOnSelectPartition(null); curOnSelectLabel(null)
+                                    curOnSelectItem(null); curOnSelectOpening(null); curOnSelectPartition(null); curOnSelectLabel(null); curOnSelectDimension(null)
                                     resizeRoomId = bestRoom.id
                                     resizeHandle = bestCode
                                     resizeAnchor = bestRoom
@@ -395,7 +445,7 @@ fun PlanCanvas(
                                 if (hitOpening != null) {
                                     val room = p0.roomOf(hitOpening)
                                     curOnSelectOpening(hitOpening.id)
-                                    curOnSelectItem(null); curOnSelectRoom(null); curOnSelectPartition(null); curOnSelectLabel(null)
+                                    curOnSelectItem(null); curOnSelectRoom(null); curOnSelectPartition(null); curOnSelectLabel(null); curOnSelectDimension(null)
                                     if (room != null) dragOpening = OpeningDrag(hitOpening, room, hitOpening.wall)
                                     handled = true
                                 }
@@ -405,7 +455,7 @@ fun PlanCanvas(
                                 if (item != null) {
                                     dragItemId = item.id
                                     curOnSelectItem(item.id)
-                                    curOnSelectRoom(null); curOnSelectOpening(null); curOnSelectPartition(null); curOnSelectLabel(null)
+                                    curOnSelectRoom(null); curOnSelectOpening(null); curOnSelectPartition(null); curOnSelectLabel(null); curOnSelectDimension(null)
                                     curOnInteract()
                                     handled = true
                                 }
@@ -414,7 +464,7 @@ fun PlanCanvas(
                                 val part = p0.hitTestPartition(downWorld.x, downWorld.y, max(8f, 14f / sc0), floor)
                                 if (part != null) {
                                     curOnSelectPartition(part.id)
-                                    curOnSelectItem(null); curOnSelectRoom(null); curOnSelectOpening(null); curOnSelectLabel(null)
+                                    curOnSelectItem(null); curOnSelectRoom(null); curOnSelectOpening(null); curOnSelectLabel(null); curOnSelectDimension(null)
                                     dragPartition = PartitionDrag(part, 0, downWorld)
                                     handled = true
                                 }
@@ -423,8 +473,17 @@ fun PlanCanvas(
                                 val label = p0.hitTestLabel(downWorld.x, downWorld.y, max(18f, 32f / sc0), floor)
                                 if (label != null) {
                                     curOnSelectLabel(label.id)
-                                    curOnSelectItem(null); curOnSelectRoom(null); curOnSelectOpening(null); curOnSelectPartition(null)
+                                    curOnSelectItem(null); curOnSelectRoom(null); curOnSelectOpening(null); curOnSelectPartition(null); curOnSelectDimension(null)
                                     dragLabel = LabelDrag(label, downWorld)
+                                    handled = true
+                                }
+                            }
+                            if (!handled) {
+                                val dim = p0.hitTestDimension(downWorld.x, downWorld.y, max(10f, 18f / sc0), floor)
+                                if (dim != null) {
+                                    curOnSelectDimension(dim.id)
+                                    curOnSelectItem(null); curOnSelectRoom(null); curOnSelectOpening(null); curOnSelectPartition(null); curOnSelectLabel(null)
+                                    dragDimension = DimensionDrag(dim, downWorld, 0)
                                     handled = true
                                 }
                             }
@@ -436,13 +495,13 @@ fun PlanCanvas(
                                 }
                                 if (room != null) {
                                     curOnSelectRoom(room.id)
-                                    curOnSelectItem(null); curOnSelectOpening(null); curOnSelectPartition(null); curOnSelectLabel(null)
+                                    curOnSelectItem(null); curOnSelectOpening(null); curOnSelectPartition(null); curOnSelectLabel(null); curOnSelectDimension(null)
                                     dragRoomId = room.id
                                     dragRoomStartWorld = downWorld
                                     dragRoomAnchor = room
                                     curOnInteract()
                                 } else {
-                                    curOnSelectItem(null); curOnSelectRoom(null); curOnSelectOpening(null); curOnSelectPartition(null); curOnSelectLabel(null)
+                                    curOnSelectItem(null); curOnSelectRoom(null); curOnSelectOpening(null); curOnSelectPartition(null); curOnSelectLabel(null); curOnSelectDimension(null)
                                 }
                             }
                         }
@@ -462,6 +521,13 @@ fun PlanCanvas(
                             measureA = null
                             measureB = null
                             labelDown = downWorld
+                        }
+                        EditorMode.Dimension -> {
+                            measureA = null
+                            measureB = null
+                            val s = Offset(snap5(downWorld.x), snap5(downWorld.y))
+                            dimA = s
+                            dimB = s
                         }
                         EditorMode.Measure -> {
                             val s = Offset(snap5(downWorld.x), snap5(downWorld.y))
@@ -497,7 +563,11 @@ fun PlanCanvas(
                             rotateItemDrag = null
                             resizeOpeningDrag = null
                             dragPartition = null
+                            dragPartitionBend = null
                             dragLabel = null
+                            dragDimension = null
+                            dimA = null
+                            dimB = null
                             roomStart = null
                             roomEnd = null
                             preview = null
@@ -611,11 +681,31 @@ fun PlanCanvas(
                                     }
                                 }
                                 change.consume()
+                            } else if (dragPartitionBend != null) {
+                                val d = dragPartitionBend!!
+                                curOnBendPartition(d.partition.id, round(d.partition.bulgeToward(world.x, world.y) / 5f) * 5f)
+                                change.consume()
                             } else if (dragLabel != null) {
                                 val d = dragLabel!!
                                 val dx = round((world.x - d.startWorld.x) / 5f) * 5f
                                 val dy = round((world.y - d.startWorld.y) / 5f) * 5f
                                 curOnMoveLabel(d.label.id, d.label.x + dx, d.label.y + dy)
+                                change.consume()
+                            } else if (dragDimension != null) {
+                                val d = dragDimension!!
+                                val dm = d.dimension
+                                if (d.endpoint == 0) {
+                                    val dx = round((world.x - d.startWorld.x) / 5f) * 5f
+                                    val dy = round((world.y - d.startWorld.y) / 5f) * 5f
+                                    curOnMoveDimension(dm.id, dm.x1 + dx, dm.y1 + dy, dm.x2 + dx, dm.y2 + dy)
+                                } else if (d.endpoint == 1) {
+                                    curOnMoveDimension(dm.id, snap5(world.x), snap5(world.y), dm.x2, dm.y2)
+                                } else {
+                                    curOnMoveDimension(dm.id, dm.x1, dm.y1, snap5(world.x), snap5(world.y))
+                                }
+                                change.consume()
+                            } else if (dimA != null) {
+                                dimB = Offset(snap5(world.x), snap5(world.y))
                                 change.consume()
                             } else if (roomStart != null) {
                                 roomEnd = world
@@ -709,6 +799,15 @@ fun PlanCanvas(
                             val x = round(ld.x / 5f) * 5f
                             val y = round(ld.y / 5f) * 5f
                             curOnAddLabel(PlanLabel(floor = floor, x = x, y = y, text = "Label"))
+                        }
+                    }
+                    if (modeNow == EditorMode.Dimension) {
+                        val a = dimA
+                        val b = dimB
+                        dimA = null
+                        dimB = null
+                        if (a != null && b != null && hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble()) >= 10.0) {
+                            curOnAddDimension(DimensionLine(floor = floor, x1 = a.x, y1 = a.y, x2 = b.x, y2 = b.y))
                         }
                     }
                 }
@@ -825,53 +924,57 @@ fun PlanCanvas(
             }
         }
 
-        // CAD partition walls
+        // CAD partition walls (curved walls use a sampled Bezier path)
         project.partitions.filter { it.floor == activeFloor }.forEach { p ->
-            val x1 = origin.x + p.x1 * pxPerCm
-            val y1 = origin.y + p.y1 * pxPerCm
-            val x2 = origin.x + p.x2 * pxPerCm
-            val y2 = origin.y + p.y2 * pxPerCm
             val selected = p.id == selectedPartitionId
             val tPx = (p.thickness * pxPerCm).coerceIn(3f * density.density, 40f * density.density)
-            if (selected) {
-                drawLine(Color(0xFF3B6BFF), Offset(x1, y1), Offset(x2, y2), tPx + 4f * density.density, StrokeCap.Square)
+            val pts = p.curvePoints(28)
+            val path = Path()
+            var i = 0
+            while (i + 1 < pts.size) {
+                val sx = origin.x + pts[i] * pxPerCm
+                val sy = origin.y + pts[i + 1] * pxPerCm
+                if (i == 0) path.moveTo(sx, sy) else path.lineTo(sx, sy)
+                i += 2
             }
-            drawLine(Color(p.color), Offset(x1, y1), Offset(x2, y2), tPx, StrokeCap.Square)
-            drawLine(Color(0x5578909C), Offset(x1, y1), Offset(x2, y2), tPx * 0.28f, StrokeCap.Square)
-            run {
-                val pdx = x2 - x1
-                val pdy = y2 - y1
-                val plen = hypot(pdx.toDouble(), pdy.toDouble()).toFloat()
-                if (plen > 18f * density.density) {
-                    val mx = (x1 + x2) / 2f
-                    val my = (y1 + y2) / 2f
-                    val nx = -pdy / plen
-                    val ny = pdx / plen
-                    val off = (tPx / 2f + 9f * density.density)
-                    val lx = mx + nx * off
-                    val ly = my + ny * off
-                    val tag = formatLenShort(hypot((p.x2 - p.x1).toDouble(), (p.y2 - p.y1).toDouble()).toFloat(), unit)
-                    val pPaint = APaint().apply {
-                        color = if (selected) android.graphics.Color.rgb(59, 107, 255) else android.graphics.Color.rgb(69, 90, 100)
-                        textSize = sp(9.5f)
-                        isAntiAlias = true
-                        typeface = Typeface.DEFAULT_BOLD
-                        textAlign = APaint.Align.CENTER
-                    }
-                    val tw = pPaint.measureText(tag)
-                    val fm = pPaint.fontMetrics
-                    val th = fm.descent - fm.ascent
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = 0.88f),
-                        topLeft = Offset(lx - tw / 2f - 3f * density.density, ly - th / 2f - 1f * density.density),
-                        size = Size(tw + 6f * density.density, th + 2f * density.density),
-                        cornerRadius = CornerRadius(4f * density.density)
-                    )
-                    drawContext.canvas.nativeCanvas.drawText(tag, lx, ly - (fm.ascent + fm.descent) / 2f, pPaint)
+            if (selected) drawPath(path, Color(0xFF3B6BFF), style = Stroke(tPx + 4f * density.density, cap = StrokeCap.Round))
+            drawPath(path, Color(p.color), style = Stroke(tPx, cap = StrokeCap.Round))
+            drawPath(path, Color(0x5578909C), style = Stroke(tPx * 0.28f, cap = StrokeCap.Round))
+            val end1 = Offset(origin.x + p.x1 * pxPerCm, origin.y + p.y1 * pxPerCm)
+            val end2 = Offset(origin.x + p.x2 * pxPerCm, origin.y + p.y2 * pxPerCm)
+            val midCurve = p.curveMidpoint()
+            val mx = origin.x + midCurve.first * pxPerCm
+            val my = origin.y + midCurve.second * pxPerCm
+            val cdx = end2.x - end1.x
+            val cdy = end2.y - end1.y
+            val clen = hypot(cdx.toDouble(), cdy.toDouble()).toFloat()
+            if (clen > 18f * density.density) {
+                val nx = -cdy / clen
+                val ny = cdx / clen
+                val off = tPx / 2f + 12f * density.density
+                val lx = (end1.x + end2.x) / 2f + nx * off
+                val ly = (end1.y + end2.y) / 2f + ny * off
+                val tag = formatLenShort(p.curveLength(), unit)
+                val pPaint = APaint().apply {
+                    color = if (selected) android.graphics.Color.rgb(59, 107, 255) else android.graphics.Color.rgb(69, 90, 100)
+                    textSize = sp(9.5f)
+                    isAntiAlias = true
+                    typeface = Typeface.DEFAULT_BOLD
+                    textAlign = APaint.Align.CENTER
                 }
+                val tw = pPaint.measureText(tag)
+                val fm = pPaint.fontMetrics
+                val th = fm.descent - fm.ascent
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.88f),
+                    topLeft = Offset(lx - tw / 2f - 3f * density.density, ly - th / 2f - 1f * density.density),
+                    size = Size(tw + 6f * density.density, th + 2f * density.density),
+                    cornerRadius = CornerRadius(4f * density.density)
+                )
+                drawContext.canvas.nativeCanvas.drawText(tag, lx, ly - (fm.ascent + fm.descent) / 2f, pPaint)
             }
             if (selected) {
-                listOf(Offset(x1, y1), Offset(x2, y2)).forEach { pt ->
+                listOf(end1, end2).forEach { pt ->
                     val hs = 10f * density.density
                     val tl = Offset(pt.x - hs / 2f, pt.y - hs / 2f)
                     drawRoundRect(
@@ -884,6 +987,10 @@ fun PlanCanvas(
                         style = Stroke(width = 2f * density.density)
                     )
                 }
+                // bend handle at the curve midpoint — drag sideways to curve the wall
+                drawCircle(Color.White, 7f * density.density, Offset(mx, my))
+                drawCircle(Color(0xFF3B6BFF), 7f * density.density, Offset(mx, my), style = Stroke(width = 2.2f * density.density))
+                drawCircle(Color(0xFF3B6BFF), 2.2f * density.density, Offset(mx, my))
             }
         }
 
@@ -990,6 +1097,115 @@ fun PlanCanvas(
                         style = Stroke(width = 2f * density.density)
                     )
                 }
+            }
+        }
+
+        // persistent dimension annotations
+        project.dimensions.filter { it.floor == activeFloor }.forEach { d ->
+            val ax = origin.x + d.x1 * pxPerCm
+            val ay = origin.y + d.y1 * pxPerCm
+            val bx = origin.x + d.x2 * pxPerCm
+            val by = origin.y + d.y2 * pxPerCm
+            val ddx = bx - ax
+            val ddy = by - ay
+            val lenPx = hypot(ddx.toDouble(), ddy.toDouble()).toFloat()
+            if (lenPx < 1f) return@forEach
+            val sel = d.id == selectedDimensionId
+            val col = if (sel) Color(0xFF3B6BFF) else Color(d.color)
+            val sw = if (sel) 2.4f * density.density else 1.7f * density.density
+            val ux = ddx / lenPx
+            val uy = ddy / lenPx
+            val nx = -uy
+            val ny = ux
+            val tick = 8f * density.density
+            drawLine(col, Offset(ax, ay), Offset(bx, by), sw, StrokeCap.Round)
+            // perpendicular end ticks + along-line extension ticks
+            drawLine(col, Offset(ax - nx * tick, ay - ny * tick), Offset(ax + nx * tick, ay + ny * tick), sw, StrokeCap.Round)
+            drawLine(col, Offset(bx - nx * tick, by - ny * tick), Offset(bx + nx * tick, by + ny * tick), sw, StrokeCap.Round)
+            val ex = ux * tick * 0.8f
+            val ey = uy * tick * 0.8f
+            drawLine(col, Offset(ax - ex, ay - ey), Offset(ax + ex, ay + ey), sw, StrokeCap.Round)
+            drawLine(col, Offset(bx - ex, by - ey), Offset(bx + ex, by + ey), sw, StrokeCap.Round)
+            // arrows at both ends
+            val arrow = 10f * density.density
+            listOf(Offset(ax, ay) to 1f, Offset(bx, by) to -1f).forEach { (pt, dir) ->
+                val fx = pt.x + ux * dir * arrow
+                val fy = pt.y + uy * dir * arrow
+                drawLine(col, Offset(pt.x, pt.y), Offset(fx + nx * arrow * 0.42f, fy + ny * arrow * 0.42f), sw, StrokeCap.Round)
+                drawLine(col, Offset(pt.x, pt.y), Offset(fx - nx * arrow * 0.42f, fy - ny * arrow * 0.42f), sw, StrokeCap.Round)
+            }
+            val lx = (ax + bx) / 2f + nx * 15f * density.density
+            val ly = (ay + by) / 2f + ny * 15f * density.density
+            val tag = formatLenShort(d.length, unit)
+            val paint = APaint().apply {
+                color = if (sel) android.graphics.Color.rgb(59, 107, 255) else d.color
+                textSize = sp(11f)
+                isAntiAlias = true
+                typeface = Typeface.DEFAULT_BOLD
+                textAlign = APaint.Align.CENTER
+            }
+            val tw = paint.measureText(tag)
+            val fm = paint.fontMetrics
+            val th = fm.descent - fm.ascent
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.92f),
+                topLeft = Offset(lx - tw / 2f - 5f * density.density, ly - th / 2f - 2f * density.density),
+                size = Size(tw + 10f * density.density, th + 4f * density.density),
+                cornerRadius = CornerRadius(5f * density.density)
+            )
+            drawContext.canvas.nativeCanvas.drawText(tag, lx, ly - (fm.ascent + fm.descent) / 2f, paint)
+            if (sel) {
+                listOf(Offset(ax, ay), Offset(bx, by)).forEach { pt ->
+                    drawCircle(Color.White, 6f * density.density, pt)
+                    drawCircle(Color(0xFF3B6BFF), 6f * density.density, pt, style = Stroke(width = 2f * density.density))
+                }
+                drawLine(Color(0xFF3B6BFF), Offset(lx, ly - 4f * density.density), Offset(lx, ly + 4f * density.density), 2f * density.density, StrokeCap.Round)
+            }
+        }
+
+        // live dimension drawing preview
+        val curDimA = dimA
+        val curDimB = dimB
+        if (curDimA != null && curDimB != null) {
+            val ax = origin.x + curDimA.x * pxPerCm
+            val ay = origin.y + curDimA.y * pxPerCm
+            val bx = origin.x + curDimB.x * pxPerCm
+            val by = origin.y + curDimB.y * pxPerCm
+            val lenPx = hypot((bx - ax).toDouble(), (by - ay).toDouble()).toFloat()
+            if (lenPx > 1f) {
+                drawLine(Color(0xFF3B6BFF), Offset(ax, ay), Offset(bx, by), 2.2f * density.density, StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f * density.density, 6f * density.density)))
+                val ux = (bx - ax) / lenPx
+                val uy = (by - ay) / lenPx
+                val nx = -uy
+                val ny = ux
+                val tick = 8f * density.density
+                drawLine(Color(0xFF3B6BFF), Offset(ax - nx * tick, ay - ny * tick), Offset(ax + nx * tick, ay + ny * tick), 2f * density.density, StrokeCap.Round)
+                drawLine(Color(0xFF3B6BFF), Offset(bx - nx * tick, by - ny * tick), Offset(bx + nx * tick, by + ny * tick), 2f * density.density, StrokeCap.Round)
+                drawCircle(Color.White, 4f * density.density, Offset(ax, ay))
+                drawCircle(Color(0xFF3B6BFF), 4f * density.density, Offset(ax, ay), style = Stroke(width = 2f * density.density))
+                drawCircle(Color.White, 4f * density.density, Offset(bx, by))
+                drawCircle(Color(0xFF3B6BFF), 4f * density.density, Offset(bx, by), style = Stroke(width = 2f * density.density))
+                val distCm = hypot((curDimB.x - curDimA.x).toDouble(), (curDimB.y - curDimA.y).toDouble()).toFloat()
+                val tag = formatLenShort(distCm, unit)
+                val paint = APaint().apply {
+                    color = android.graphics.Color.rgb(59, 107, 255)
+                    textSize = sp(11f)
+                    isAntiAlias = true
+                    typeface = Typeface.DEFAULT_BOLD
+                    textAlign = APaint.Align.CENTER
+                }
+                val tw = paint.measureText(tag)
+                val fm = paint.fontMetrics
+                val th = fm.descent - fm.ascent
+                val lx = (ax + bx) / 2f + nx * 16f * density.density
+                val ly = (ay + by) / 2f + ny * 16f * density.density
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.94f),
+                    topLeft = Offset(lx - tw / 2f - 5f * density.density, ly - th / 2f - 2f * density.density),
+                    size = Size(tw + 10f * density.density, th + 4f * density.density),
+                    cornerRadius = CornerRadius(5f * density.density)
+                )
+                drawContext.canvas.nativeCanvas.drawText(tag, lx, ly - (fm.ascent + fm.descent) / 2f, paint)
             }
         }
 

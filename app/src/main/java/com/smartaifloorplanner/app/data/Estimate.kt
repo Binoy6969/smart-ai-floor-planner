@@ -96,7 +96,12 @@ object Estimate {
         // Outdoor
         "pool" to 350000f, "patio_table" to 18000f, "lounger" to 9500f, "parasol" to 8000f,
         "bbq_grill" to 16000f, "garden_bench" to 9000f, "planter_box" to 3500f, "fence" to 5500f,
-        "swing" to 22000f, "fire_pit" to 12000f
+        "swing" to 22000f, "fire_pit" to 12000f,
+        // Landscape & exterior additions
+        "gazebo" to 180000f, "pergola" to 85000f, "outdoor_sofa" to 38000f,
+        "outdoor_kitchen" to 95000f, "pathway" to 900f, "pond" to 65000f,
+        "fountain" to 42000f, "garden_light" to 2200f, "wall_panel" to 8500f,
+        "shoe_cabinet" to 12000f
     )
 
     private fun categoryPrice(category: String): Float = when (category) {

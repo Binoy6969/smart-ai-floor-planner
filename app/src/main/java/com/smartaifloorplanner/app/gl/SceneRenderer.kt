@@ -11,12 +11,14 @@ import android.view.MotionEvent
 import com.smartaifloorplanner.app.data.Lighting
 import com.smartaifloorplanner.app.data.Project
 import com.smartaifloorplanner.app.data.bounds
+import com.smartaifloorplanner.app.data.curvePoints
 import com.smartaifloorplanner.app.data.usedFloorCount
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -144,6 +146,19 @@ private fun shade(color: Int, factor: Float): Int {
     return (a shl 24) or (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
 }
 
+private enum class RoofKind {
+    GABLED, HIP, SHED, FLAT;
+
+    companion object {
+        fun of(id: String?): RoofKind = when (id?.trim()?.lowercase()) {
+            "hip" -> HIP
+            "shed" -> SHED
+            "flat" -> FLAT
+            else -> GABLED
+        }
+    }
+}
+
 class SceneRenderer : GLSurfaceView.Renderer {
 
     @Volatile private var pendingProject: Project? = null
@@ -260,13 +275,17 @@ class SceneRenderer : GLSurfaceView.Renderer {
             lp = Lighting.byId(project.lighting)
             val b = project.bounds()
             val floors = project.usedFloorCount()
-            val key = if (b == null) "empty" else "${b[0]},${b[1]},${b[2]},${b[3]},${floors},${project.wallHeight},${project.floorHeight},${project.roofEnabled}"
+            val key = if (b == null) "empty" else "${b[0]},${b[1]},${b[2]},${b[3]},${floors},${project.wallHeight},${project.floorHeight},${project.roofEnabled},${project.roofType},${project.roofPitch},${project.roofOverhang},${project.roofColor}"
             if (key != fittedKey) {
                 fittedKey = key
                 if (b != null) {
                     targetX = (b[0] + b[2]) / 200f
                     targetZ = (b[1] + b[3]) / 200f
-                    val roofExtra = if (project.roofEnabled) minOf(b[2] - b[0], b[3] - b[1]) / 100f * 0.34f else 0f
+                    val roofPitchRad = Math.toRadians(project.roofPitch.coerceIn(10f, 60f).toDouble())
+                    val shortSpanM = minOf(b[2] - b[0], b[3] - b[1]) / 100f
+                    val roofExtra = if (project.roofEnabled) {
+                        if (project.roofType == "flat") 0.3f else (shortSpanM / 2f * kotlin.math.tan(roofPitchRad) + 0.25f).toFloat()
+                    } else 0f
                     val buildingH = project.wallHeight / 100f + (floors - 1) * project.floorHeight / 100f + roofExtra
                     targetY = max(1.0f, buildingH * 0.48f)
                     val span = max(b[2] - b[0], b[3] - b[1]) / 100f
@@ -434,19 +453,40 @@ class SceneRenderer : GLSurfaceView.Renderer {
             }
         }
 
-        // CAD partition walls
+        // CAD partition walls (curved walls are built from short straight segments)
         for (p in project.partitions) {
             val baseY = p.floor * floorH
-            val dx = p.x2 - p.x1
-            val dy = p.y2 - p.y1
-            val lenCm = kotlin.math.hypot(dx.toDouble(), dy.toDouble())
-            if (lenCm < 1.0) continue
-            val yaw = Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
-            mb.box(
-                (p.x1 + p.x2) / 200f, baseY, (p.y1 + p.y2) / 200f,
-                lenCm.toFloat() / 100f, max(0.04f, p.thickness / 100f), max(0.3f, p.height / 100f),
-                yaw, p.color
-            )
+            val thickM = max(0.04f, p.thickness / 100f)
+            val heightM = max(0.3f, p.height / 100f)
+            if (abs(p.bulge) < 0.01f) {
+                val dx = p.x2 - p.x1
+                val dy = p.y2 - p.y1
+                val lenCm = kotlin.math.hypot(dx.toDouble(), dy.toDouble())
+                if (lenCm < 1.0) continue
+                val yaw = Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                mb.box(
+                    (p.x1 + p.x2) / 200f, baseY, (p.y1 + p.y2) / 200f,
+                    lenCm.toFloat() / 100f, thickM, heightM, yaw, p.color
+                )
+            } else {
+                val pts = p.curvePoints(12)
+                var i = 2
+                var segIdx = 0
+                while (i + 1 < pts.size) {
+                    val xa = pts[i - 2]; val ya = pts[i - 1]; val xb = pts[i]; val yb = pts[i + 1]
+                    val dx = xb - xa; val dy = yb - ya
+                    val seg = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                    if (seg >= 0.5f) {
+                        val cx = (xa + xb) / 200f
+                        val cz = (ya + yb) / 200f
+                        val yaw = Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                        val c = if (segIdx % 2 == 0) p.color else shade(p.color, 0.94f)
+                        mb.box(cx, baseY, cz, seg / 100f + 0.014f, thickM, heightM, yaw, c)
+                    }
+                    segIdx++
+                    i += 2
+                }
+            }
         }
 
         // furniture & staircases
@@ -489,6 +529,62 @@ class SceneRenderer : GLSurfaceView.Renderer {
                     val c = if (i % 2 == 0) item.color else shade(item.color, 0.88f)
                     mb.box(wx, baseY, wz, radius * 0.95f, radius * 0.34f, max(0.05f, stepH * 0.5f), yaw, c)
                 }
+            } else if (item.catalogId == "gazebo" || item.catalogId == "pergola") {
+                // four posts + top slab / pitched cap built from simple boxes
+                val rad0 = Math.toRadians(item.rotation.toDouble())
+                val cosR = cos(rad0).toFloat()
+                val sinR = sin(rad0).toFloat()
+                val post = max(0.12f, minOf(w, d) * 0.06f)
+                for (sx in listOf(-1f, 1f)) for (sz in listOf(-1f, 1f)) {
+                    val lx = sx * (w / 2f - post * 0.9f)
+                    val lz = sz * (d / 2f - post * 0.9f)
+                    val px = cx + lx * cosR - lz * sinR
+                    val pz = cz + lx * sinR + lz * cosR
+                    mb.box(px, baseY, pz, post, post, h, item.rotation, shade(item.color, 0.82f))
+                }
+                if (item.catalogId == "gazebo") {
+                    val eave = baseY + h - 0.2f
+                    val ridge = baseY + h
+                    val topW = w + 0.12f
+                    val topD = d + 0.12f
+                    val apexTop = Math.toDegrees(Math.atan2((ridge - eave).toDouble(), (minOf(topW, topD) / 2f).toDouble())).toFloat()
+                    val py = ridge
+                    mb.box(cx, eave, cz, topW, topD, max(0.08f, ridge - eave), item.rotation, item.color)
+                    // small pyramidal cap
+                    val rad = Math.toRadians(item.rotation.toDouble())
+                    val c2 = cos(rad).toFloat(); val s2 = sin(rad).toFloat()
+                    fun wx(lx: Float, lz: Float) = cx + lx * c2 - lz * s2
+                    fun wz(lx: Float, lz: Float) = cz + lx * s2 + lz * c2
+                    val hw = topW / 2f; val hd = topD / 2f
+                    val capH = minOf(topW, topD) * 0.24f
+                    val corners = listOf(-hw to -hd, hw to -hd, hw to hd, -hw to hd)
+                    for (k in 0..3) {
+                        val (ax, az) = corners[k]
+                        val (bx, bz) = corners[(k + 1) % 4]
+                        mb.quad(
+                            wx(ax, az), py, wz(ax, az),
+                            wx(bx, bz), py, wz(bx, bz),
+                            cx, py + capH, cz,
+                            cx, py + capH, cz,
+                            0f, 1f, 0f, shade(item.color, 0.9f)
+                        )
+                    }
+                } else {
+                    // pergola: parallel rafters over the top slab
+                    mb.box(cx, baseY + h - 0.12f, cz, w + 0.1f, d + 0.1f, 0.1f, item.rotation, item.color)
+                    val n = 5
+                    for (k in 0 until n) {
+                        val lz = -d / 2f + (k + 0.5f) * d / n
+                        val px = cx - lz * sinR
+                        val pz = cz + lz * cosR
+                        mb.box(px, baseY + h - 0.02f, pz, w + 0.16f, 0.09f, 0.08f, item.rotation, shade(item.color, 0.84f))
+                    }
+                }
+            } else if (item.catalogId == "fountain") {
+                mb.box(cx, baseY, cz, w * 0.92f, d * 0.92f, h * 0.22f, item.rotation, item.color)
+                mb.box(cx, baseY + h * 0.22f, cz, w * 0.16f, d * 0.16f, h * 0.5f, item.rotation, shade(item.color, 0.86f))
+                mb.box(cx, baseY + h * 0.68f, cz, w * 0.62f, d * 0.62f, h * 0.1f, item.rotation, shade(item.color, 0.94f))
+                mb.box(cx, baseY + h * 0.78f, cz, w * 0.12f, d * 0.12f, h * 0.2f, item.rotation, shade(0xFF4FC3F7.toInt(), 0.95f))
             } else {
                 val y0 = baseY + when (item.catalogId) {
                     "painting", "mirror" -> 1.05f
@@ -501,40 +597,100 @@ class SceneRenderer : GLSurfaceView.Renderer {
             }
         }
 
-        // optional free gabled roof over the top floor
+        // optional roof over the top floor (gabled / hip / shed / flat)
         if (project.roofEnabled) {
             val b = project.bounds()
             if (b != null) {
-                val x0 = b[0] / 100f - 0.35f
-                val z0 = b[1] / 100f - 0.35f
-                val x1 = b[2] / 100f + 0.35f
-                val z1 = b[3] / 100f + 0.35f
+                val ext = project.roofOverhang.coerceIn(0f, 150f) / 100f
+                val x0 = b[0] / 100f - ext
+                val z0 = b[1] / 100f - ext
+                val x1 = b[2] / 100f + ext
+                val z1 = b[3] / 100f + ext
                 val eaveY = (floors - 1) * floorH + wallH + 0.06f
-                val roofColor = 0xFFA6513F.toInt()
-                val gableColor = shade(project.rooms.lastOrNull()?.wallColor ?: 0xFFECEFF1.toInt(), 0.92f)
+                val roofColor = project.roofColor
+                val gableColor = shade(project.rooms.lastOrNull { it.floor == floors - 1 }?.wallColor ?: (project.rooms.lastOrNull()?.wallColor ?: 0xFFECEFF1.toInt()), 0.92f)
+                val spanX = x1 - x0
+                val spanZ = z1 - z0
                 val cx = (x0 + x1) / 2f
                 val cz = (z0 + z1) / 2f
-                if ((x1 - x0) >= (z1 - z0)) {
-                    val ridgeH = (z1 - z0) * 0.32f
-                    val ridgeY = eaveY + ridgeH
-                    val inv = 1f / kotlin.math.hypot(1.0, (ridgeH / ((z1 - z0) / 2f)).toDouble()).toFloat()
-                    val nz = (ridgeH / ((z1 - z0) / 2f)) * inv
-                    mb.quad(x0, eaveY, z1, x1, eaveY, z1, x1, ridgeY, cz, x0, ridgeY, cz, 0f, inv, nz, roofColor)
-                    mb.quad(x1, eaveY, z0, x0, eaveY, z0, x0, ridgeY, cz, x1, ridgeY, cz, 0f, inv, -nz, roofColor)
-                    mb.quad(x0, eaveY, z0, x0, eaveY, z1, x0, ridgeY, cz, x0, eaveY, z0, -1f, 0f, 0f, gableColor)
-                    mb.quad(x1, eaveY, z1, x1, eaveY, z0, x1, ridgeY, cz, x1, eaveY, z1, 1f, 0f, 0f, gableColor)
-                    // ridge cap
-                    mb.box(cx, ridgeY - 0.04f, cz, x1 - x0 + 0.06f, 0.14f, 0.1f, 0f, shade(roofColor, 0.82f))
-                } else {
-                    val ridgeH = (x1 - x0) * 0.32f
-                    val ridgeY = eaveY + ridgeH
-                    val inv = 1f / kotlin.math.hypot(1.0, (ridgeH / ((x1 - x0) / 2f)).toDouble()).toFloat()
-                    val nx = (ridgeH / ((x1 - x0) / 2f)) * inv
-                    mb.quad(x1, eaveY, z0, x1, eaveY, z1, cx, ridgeY, z1, cx, ridgeY, z0, nx, inv, 0f, roofColor)
-                    mb.quad(x0, eaveY, z1, x0, eaveY, z0, cx, ridgeY, z0, cx, ridgeY, z1, -nx, inv, 0f, roofColor)
-                    mb.quad(x0, eaveY, z0, x1, eaveY, z0, cx, ridgeY, z0, x0, eaveY, z0, 0f, 0f, -1f, gableColor)
-                    mb.quad(x1, eaveY, z1, x0, eaveY, z1, cx, ridgeY, z1, x1, eaveY, z1, 0f, 0f, 1f, gableColor)
-                    mb.box(cx, ridgeY - 0.04f, cz, 0.14f, z1 - z0 + 0.06f, 0.1f, 0f, shade(roofColor, 0.82f))
+                val pitchRad = Math.toRadians(project.roofPitch.coerceIn(10f, 60f).toDouble())
+                val tanP = kotlin.math.tan(pitchRad).toFloat().coerceIn(0.15f, 2.2f)
+                // short ridge-line helper values
+                fun unitNormal(ax: Float, ay: Float, az: Float): FloatArray {
+                    val l = kotlin.math.sqrt((ax * ax + ay * ay + az * az).toDouble()).toFloat().coerceAtLeast(0.0001f)
+                    return floatArrayOf(ax / l, ay / l, az / l)
+                }
+                when (RoofKind.of(project.roofType)) {
+                    RoofKind.FLAT -> {
+                        mb.box(cx, eaveY, cz, spanX, spanZ, 0.16f, 0f, roofColor)
+                        val ph = 0.14f
+                        val pt = 0.12f
+                        mb.box(cx, eaveY + 0.16f, z0 + pt / 2f, spanX, pt, ph, 0f, shade(roofColor, 0.86f))
+                        mb.box(cx, eaveY + 0.16f, z1 - pt / 2f, spanX, pt, ph, 0f, shade(roofColor, 0.86f))
+                        mb.box(x0 + pt / 2f, eaveY + 0.16f, cz, pt, spanZ, ph, 0f, shade(roofColor, 0.86f))
+                        mb.box(x1 - pt / 2f, eaveY + 0.16f, cz, pt, spanZ, ph, 0f, shade(roofColor, 0.86f))
+                    }
+                    RoofKind.SHED -> {
+                        val rise = spanZ * tanP
+                        val highY = eaveY + rise
+                        // top slope rising toward +z
+                        val nTop = unitNormal(0f, spanZ, -rise)
+                        mb.quad(
+                            x0, eaveY, z0, x1, eaveY, z0, x1, highY, z1, x0, highY, z1,
+                            nTop[0], nTop[1], nTop[2], roofColor
+                        )
+                        val nBottom = unitNormal(0f, -spanZ, rise)
+                        mb.quad(
+                            x0, eaveY - 0.04f, z0, x1, eaveY - 0.04f, z0, x1, highY - 0.04f, z1, x0, highY - 0.04f, z1,
+                            nBottom[0], nBottom[1], nBottom[2], shade(roofColor, 0.8f)
+                        )
+                        // side triangles (gable walls)
+                        mb.quad(x0, eaveY, z0, x0, eaveY, z1, x0, highY, z1, x0, highY, z1, -1f, 0f, 0f, gableColor)
+                        mb.quad(x1, eaveY, z1, x1, eaveY, z0, x1, highY, z1, x1, highY, z1, 1f, 0f, 0f, gableColor)
+                        mb.box(cx, eaveY + rise - 0.06f, z1, spanX, 0.14f, 0.12f, 0f, shade(roofColor, 0.82f))
+                    }
+                    RoofKind.HIP -> {
+                        val ridgeY = eaveY + minOf(spanX, spanZ) / 2f * tanP
+                        val nF = unitNormal(0f, minOf(spanX, spanZ) / 2f, spanZ / 2f)
+                        if (spanX >= spanZ) {
+                            val rh = max(0f, (spanX - spanZ) / 2f)
+                            // front (+z) & back (-z) trapezoids
+                            mb.quad(x0, eaveY, z1, x1, eaveY, z1, cx + rh, ridgeY, cz, cx - rh, ridgeY, cz, 0f, nF[1], nF[2], roofColor)
+                            mb.quad(x1, eaveY, z0, x0, eaveY, z0, cx - rh, ridgeY, cz, cx + rh, ridgeY, cz, 0f, nF[1], -nF[2], shade(roofColor, 0.92f))
+                            // hip ends (triangles)
+                            mb.quad(x0, eaveY, z0, x0, eaveY, z1, cx - rh, ridgeY, cz, cx - rh, ridgeY, cz, -0.85f, 0.5f, 0f, shade(roofColor, 0.96f))
+                            mb.quad(x1, eaveY, z1, x1, eaveY, z0, cx + rh, ridgeY, cz, cx + rh, ridgeY, cz, 0.85f, 0.5f, 0f, shade(roofColor, 0.88f))
+                            mb.box(cx, ridgeY - 0.04f, cz, rh * 2f + 0.1f, 0.13f, 0.1f, 0f, shade(roofColor, 0.8f))
+                        } else {
+                            val rh = max(0f, (spanZ - spanX) / 2f)
+                            mb.quad(x1, eaveY, z0, x1, eaveY, z1, cx, ridgeY, cz + rh, cx, ridgeY, cz - rh, nF[1], 0f, nF[2] * -1f, roofColor)
+                            mb.quad(x0, eaveY, z1, x0, eaveY, z0, cx, ridgeY, cz - rh, cx, ridgeY, cz + rh, -nF[1], 0f, -nF[2], shade(roofColor, 0.92f))
+                            mb.quad(x1, eaveY, z1, x0, eaveY, z1, cx, ridgeY, cz + rh, cx, ridgeY, cz + rh, 0f, 0.5f, 0.85f, shade(roofColor, 0.96f))
+                            mb.quad(x0, eaveY, z0, x1, eaveY, z0, cx, ridgeY, cz - rh, cx, ridgeY, cz - rh, 0f, 0.5f, -0.85f, shade(roofColor, 0.88f))
+                            mb.box(cx, ridgeY - 0.04f, cz, 0.13f, rh * 2f + 0.1f, 0.1f, 0f, shade(roofColor, 0.8f))
+                        }
+                    }
+                    else -> { // GABLED
+                        val ridgeH = minOf(spanX, spanZ) / 2f * tanP
+                        val ridgeY = eaveY + ridgeH
+                        if (spanX >= spanZ) {
+                            val inv = 1f / kotlin.math.hypot(1.0, (ridgeH / (spanZ / 2f)).toDouble()).toFloat()
+                            val nz = (ridgeH / (spanZ / 2f)) * inv
+                            mb.quad(x0, eaveY, z1, x1, eaveY, z1, x1, ridgeY, cz, x0, ridgeY, cz, 0f, inv, nz, roofColor)
+                            mb.quad(x1, eaveY, z0, x0, eaveY, z0, x0, ridgeY, cz, x1, ridgeY, cz, 0f, inv, -nz, shade(roofColor, 0.94f))
+                            mb.quad(x0, eaveY, z0, x0, eaveY, z1, x0, ridgeY, cz, x0, eaveY, z0, -1f, 0f, 0f, gableColor)
+                            mb.quad(x1, eaveY, z1, x1, eaveY, z0, x1, ridgeY, cz, x1, eaveY, z1, 1f, 0f, 0f, gableColor)
+                            mb.box(cx, ridgeY - 0.04f, cz, spanX + 0.06f, 0.14f, 0.1f, 0f, shade(roofColor, 0.82f))
+                        } else {
+                            val inv = 1f / kotlin.math.hypot(1.0, (ridgeH / (spanX / 2f)).toDouble()).toFloat()
+                            val nx = (ridgeH / (spanX / 2f)) * inv
+                            mb.quad(x1, eaveY, z0, x1, eaveY, z1, cx, ridgeY, z1, cx, ridgeY, z0, nx, inv, 0f, roofColor)
+                            mb.quad(x0, eaveY, z1, x0, eaveY, z0, cx, ridgeY, z0, cx, ridgeY, z1, -nx, inv, 0f, shade(roofColor, 0.94f))
+                            mb.quad(x0, eaveY, z0, x1, eaveY, z0, cx, ridgeY, z0, x0, eaveY, z0, 0f, 0f, -1f, gableColor)
+                            mb.quad(x1, eaveY, z1, x0, eaveY, z1, cx, ridgeY, z1, x1, eaveY, z1, 0f, 0f, 1f, gableColor)
+                            mb.box(cx, ridgeY - 0.04f, cz, 0.14f, spanZ + 0.06f, 0.1f, 0f, shade(roofColor, 0.82f))
+                        }
+                    }
                 }
             }
         }

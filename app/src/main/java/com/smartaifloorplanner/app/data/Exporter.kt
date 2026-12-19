@@ -17,6 +17,7 @@ import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import java.io.File
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -38,7 +39,7 @@ object Exporter {
         val scopedItems = if (floor == null) project.items else project.items.filter { it.floor == floor }
         val scopedPartitions = if (floor == null) project.partitions else project.partitions.filter { it.floor == floor }
         val scopedLabels = if (floor == null) project.labels else project.labels.filter { it.floor == floor }
-
+        val scopedDims = if (floor == null) project.dimensions else project.dimensions.filter { it.floor == floor }
         val bb = project.bounds(floor)
         var minX = bb?.get(0) ?: Float.MAX_VALUE
         var minY = bb?.get(1) ?: Float.MAX_VALUE
@@ -47,6 +48,10 @@ object Exporter {
         for (l in scopedLabels) {
             minX = min(minX, l.x - 45f); maxX = max(maxX, l.x + 45f)
             minY = min(minY, l.y - 22f); maxY = max(maxY, l.y + 22f)
+        }
+        for (d in scopedDims) {
+            minX = min(minX, min(d.x1, d.x2) - 25f); maxX = max(maxX, max(d.x1, d.x2) + 25f)
+            minY = min(minY, min(d.y1, d.y2) - 25f); maxY = max(maxY, max(d.y1, d.y2) + 25f)
         }
         if (minX > maxX || minY > maxY) {
             minX = 0f; minY = 0f; maxX = 500f; maxY = 420f
@@ -168,21 +173,45 @@ object Exporter {
             c.drawText(area, l + wallPx + 10f, t + wallPx + 69f, smallPaint)
         }
 
-        // CAD partition walls
+        // CAD partition walls (curved walls are drawn as sampled Bezier paths)
         for (p in scopedPartitions) {
             val t = max(3f, s(p.thickness).coerceIn(3f, 32f))
             val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = p.color
                 strokeWidth = t
-                strokeCap = Paint.Cap.SQUARE
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+                style = Paint.Style.STROKE
             }
             val core = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0x8878909C.toInt()
                 strokeWidth = t * 0.28f
-                strokeCap = Paint.Cap.SQUARE
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+                style = Paint.Style.STROKE
             }
-            c.drawLine(x(p.x1), y(p.y1), x(p.x2), y(p.y2), outer)
-            c.drawLine(x(p.x1), y(p.y1), x(p.x2), y(p.y2), core)
+            val pts = p.curvePoints(28)
+            val path = android.graphics.Path()
+            var i = 0
+            while (i + 1 < pts.size) {
+                val px0 = x(pts[i]); val py0 = y(pts[i + 1])
+                if (i == 0) path.moveTo(px0, py0) else path.lineTo(px0, py0)
+                i += 2
+            }
+            c.drawPath(path, outer)
+            c.drawPath(path, core)
+            if (abs(p.bulge) >= 1f) {
+                val mid = p.curveMidpoint()
+                val tag = "⌒ " + formatLenShort(p.curveLength(), unit)
+                val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF37474F.toInt(); typeface = Typeface.DEFAULT_BOLD; textSize = 13f; textAlign = Paint.Align.CENTER
+                }
+                val tw = tp.measureText(tag)
+                val fm = tp.fontMetrics
+                val mx = x(mid.first); val my = y(mid.second)
+                c.drawRoundRect(RectF(mx - tw / 2f - 4f, my - 11f, mx + tw / 2f + 4f, my + 11f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6FFFFFF.toInt() })
+                c.drawText(tag, mx, my - (fm.ascent + fm.descent) / 2f, tp)
+            }
         }
 
         // furniture
@@ -243,6 +272,39 @@ object Exporter {
                 8f, 8f, boxPaint
             )
             c.drawText(l.text, cx, cy - (fm.ascent + fm.descent) / 2f, tp)
+        }
+
+        // pinned dimension annotations
+        for (d in scopedDims) {
+            val ax = x(d.x1); val ay = y(d.y1); val bx = x(d.x2); val by = y(d.y2)
+            val ddx = bx - ax; val ddy = by - ay
+            val lenPx = hypot(ddx.toDouble(), ddy.toDouble()).toFloat()
+            if (lenPx < 1f) continue
+            val ux = ddx / lenPx; val uy = ddy / lenPx
+            val nx = -uy; val ny = ux
+            val tick = 11f
+            val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = d.color; strokeWidth = 3.2f; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE
+            }
+            c.drawLine(ax, ay, bx, by, dp)
+            c.drawLine(ax - nx * tick, ay - ny * tick, ax + nx * tick, ay + ny * tick, dp)
+            c.drawLine(bx - nx * tick, by - ny * tick, bx + nx * tick, by + ny * tick, dp)
+            val arrow = 15f
+            c.drawLine(ax, ay, ax + ux * arrow + nx * arrow * 0.42f, ay + uy * arrow + ny * arrow * 0.42f, dp)
+            c.drawLine(ax, ay, ax + ux * arrow - nx * arrow * 0.42f, ay + uy * arrow - ny * arrow * 0.42f, dp)
+            c.drawLine(bx, by, bx - ux * arrow + nx * arrow * 0.42f, by - uy * arrow + ny * arrow * 0.42f, dp)
+            c.drawLine(bx, by, bx - ux * arrow - nx * arrow * 0.42f, by - uy * arrow - ny * arrow * 0.42f, dp)
+            val tag = formatLenShort(d.length, unit)
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = d.color; typeface = Typeface.DEFAULT_BOLD; textSize = 18f; textAlign = Paint.Align.CENTER
+            }
+            val tw = tp.measureText(tag)
+            val fm = tp.fontMetrics
+            val th = fm.descent - fm.ascent
+            val lx = (ax + bx) / 2f + nx * 20f
+            val ly = (ay + by) / 2f + ny * 20f
+            c.drawRoundRect(RectF(lx - tw / 2f - 7f, ly - th / 2f - 3f, lx + tw / 2f + 7f, ly + th / 2f + 3f), 7f, 7f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2FFFFFF.toInt() })
+            c.drawText(tag, lx, ly - (fm.ascent + fm.descent) / 2f, tp)
         }
 
         // footer
@@ -502,6 +564,180 @@ object Exporter {
 
     // ------------------------------------------------------------------ OBJ 3D model
 
+    /** Professional A4-style plan sheet (1240 × 1754) with drawing frame, scale bar, legend and title block. */
+    fun planSheetBitmap(project: Project, unit: LengthUnit, floor: Int): Bitmap {
+        val w = 1240
+        val h = 1754
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(0xFFFFFFFF.toInt())
+
+        val navy = 0xFF122A66.toInt()
+        val ink = 0xFF1F2A3C.toInt()
+        val muted = 0xFF5B6B8C.toInt()
+        val accent = 0xFF3B6BFF.toInt()
+        fun paint(color: Int, size: Float = 22f, bold: Boolean = false, align: Paint.Align = Paint.Align.LEFT): Paint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color; textSize = size
+                typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                textAlign = align
+            }
+        fun fitText(text: String, p: Paint, maxW: Float): String {
+            if (p.measureText(text) <= maxW) return text
+            var t = text
+            while (t.length > 1 && p.measureText(t + "…") > maxW) t = t.dropLast(1)
+            return t + "…"
+        }
+
+        // drawing border
+        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy; style = Paint.Style.STROKE; strokeWidth = 4f }
+        c.drawRect(34f, 34f, (w - 34).toFloat(), (h - 34).toFloat(), border)
+        val thin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB8C4DA.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.5f }
+        c.drawRect(44f, 44f, (w - 44).toFloat(), (h - 44).toFloat(), thin)
+
+        // header band
+        c.drawRect(46f, 46f, (w - 46).toFloat(), 200f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy })
+        c.drawRect(46f, 190f, (w - 46).toFloat(), 200f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
+        c.drawText("SMART AI FLOOR PLANNER  •  FLOOR PLAN SHEET", 76f, 92f, paint(0xFFB9C8FF.toInt(), 21f, true).apply { letterSpacing = 0.08f })
+        c.drawText(fitText(project.name, paint(0xFFFFFFFF.toInt(), 46f, true), 760f), 76f, 154f, paint(0xFFFFFFFF.toInt(), 46f, true))
+        val floors = project.usedFloorCount()
+        c.drawText("FLOOR ${floor + 1} OF $floors", (w - 76).toFloat(), 96f, paint(0xFFFFFFFF.toInt(), 24f, true, Paint.Align.RIGHT))
+        c.drawText(
+            java.text.SimpleDateFormat("dd MMM yyyy", Locale.US).format(java.util.Date()),
+            (w - 76).toFloat(), 136f, paint(0xFFC9D4F2.toInt(), 20f, false, Paint.Align.RIGHT)
+        )
+        c.drawText("ROOM PLANNING • FREE & OFFLINE", (w - 76).toFloat(), 166f, paint(0xFF9FB2E0.toInt(), 15f, false, Paint.Align.RIGHT))
+
+        // plan frame
+        val frameL = 64f; val frameT = 228f; val frameR = (w - 64).toFloat(); val frameB = 1230f
+        c.drawRoundRect(RectF(frameL, frameT, frameR, frameB), 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF5F8FE.toInt() })
+        c.drawRoundRect(RectF(frameL, frameT, frameR, frameB), 18f, 18f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD3DCEC.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f })
+
+        val plan = planBitmap(project, unit, floor)
+        // use a slightly inset copy without its own footer by drawing the plan scaled into the frame
+        val pad = 26f
+        val availW = frameR - frameL - pad * 2
+        val availH = frameB - frameT - pad * 2
+        val sc = min(availW / plan.width, availH / plan.height)
+        val dw = plan.width * sc
+        val dh = plan.height * sc
+        val dl = frameL + (frameR - frameL - dw) / 2f
+        val dt = frameT + (frameB - frameT - dh) / 2f
+        c.drawBitmap(plan, null, RectF(dl, dt, dl + dw, dt + dh), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        c.drawRect(RectF(dl, dt, dl + dw, dt + dh), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFC5D0E4.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.5f })
+        plan.recycle()
+
+        // north arrow (top-right of plan frame)
+        val nx = frameR - 62f
+        val ny = frameT + 66f
+        c.drawCircle(nx, ny, 34f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF0FFFFFF.toInt() })
+        c.drawCircle(nx, ny, 34f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy; style = Paint.Style.STROKE; strokeWidth = 2.5f })
+        val arrowPath = Path().apply {
+            moveTo(nx, ny - 24f); lineTo(nx + 10f, ny + 10f); lineTo(nx, ny + 3f); lineTo(nx - 10f, ny + 10f); close()
+        }
+        c.drawPath(arrowPath, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
+        c.drawText("N", nx, ny + 28f, paint(navy, 13f, true, Paint.Align.CENTER))
+
+        // ---- lower band: legend (left) and title block (right)
+        val bandT = 1252f
+        val bandB = 1668f
+        val legL = 64f; val legR = 560f
+        val tbL = 584f; val tbR = (w - 64).toFloat()
+        c.drawRoundRect(RectF(legL, bandT, legR, bandB), 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF7F9FD.toInt() })
+        c.drawRoundRect(RectF(legL, bandT, legR, bandB), 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD3DCEC.toInt(); style = Paint.Style.STROKE; strokeWidth = 2f })
+        c.drawText("LEGEND & SCALE", legL + 22f, bandT + 38f, paint(accent, 18f, true).apply { letterSpacing = 0.06f })
+
+        val rowY = bandT + 78f
+        val rowH = 48f
+        val swx = legL + 28f
+        // wall
+        c.drawRect(swx, rowY - 15f, swx + 46f, rowY - 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF37474F.toInt() })
+        c.drawText("Room wall (${formatLenShort(project.wallThickness, unit)} thick)", swx + 64f, rowY, paint(ink, 19f))
+        // partition
+        c.drawRect(swx, rowY + rowH - 14f, swx + 46f, rowY + rowH - 7f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF546E7A.toInt() })
+        c.drawText("CAD partition wall (straight or curved)", swx + 64f, rowY + rowH, paint(ink, 19f))
+        // opening
+        c.drawLine(swx, rowY + rowH * 2, swx + 20f, rowY + rowH * 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF37474F.toInt(); strokeWidth = 6f })
+        c.drawLine(swx + 20f, rowY + rowH * 2 - 8f, swx + 44f, rowY + rowH * 2 + 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8D6E63.toInt(); strokeWidth = 3f })
+        c.drawLine(swx + 46f, rowY + rowH * 2, swx + 60f, rowY + rowH * 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF37474F.toInt(); strokeWidth = 6f })
+        c.drawText("Door / window opening", swx + 64f, rowY + rowH * 2, paint(ink, 19f))
+        // dimension
+        c.drawLine(swx, rowY + rowH * 3, swx + 46f, rowY + rowH * 3, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; strokeWidth = 3f })
+        c.drawLine(swx, rowY + rowH * 3 - 8f, swx, rowY + rowH * 3 + 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; strokeWidth = 3f })
+        c.drawLine(swx + 46f, rowY + rowH * 3 - 8f, swx + 46f, rowY + rowH * 3 + 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent; strokeWidth = 3f })
+        c.drawText("Pinned dimension (measured line)", swx + 64f, rowY + rowH * 3, paint(ink, 19f))
+        // furniture
+        c.drawRoundRect(RectF(swx + 6f, rowY + rowH * 4 - 16f, swx + 40f, rowY + rowH * 4 + 6f), 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF607D8B.toInt() })
+        c.drawText("Furniture, fittings & outdoor items", swx + 64f, rowY + rowH * 4, paint(ink, 19f))
+
+        // scale bar
+        val noteY = rowY + rowH * 4 + 34f
+        c.drawText("All dimensions in ${unit.label}. Verify on site before construction.", legL + 24f, noteY, paint(muted, 16f))
+        val spx = 48f
+        val barY = noteY + 26f
+        val barL = legL + 24f
+        val seg = spx
+        for (i in 0 until 4) {
+            c.drawRect(
+                barL + i * seg, barY, barL + (i + 1) * seg, barY + 14f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (i % 2 == 0) navy else 0xFFFFFFFF.toInt() }
+            )
+            c.drawRect(
+                barL + i * seg, barY, barL + (i + 1) * seg, barY + 14f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy; style = Paint.Style.STROKE; strokeWidth = 1.5f }
+            )
+        }
+        val halfUnitCm = 100f
+        c.drawText("0", barL, barY + 34f, paint(muted, 14f, false, Paint.Align.CENTER))
+        c.drawText(configUnitLabel(unit, halfUnitCm), barL + seg * 2, barY + 34f, paint(muted, 14f, false, Paint.Align.CENTER))
+        c.drawText(configUnitLabel(unit, halfUnitCm * 2), barL + seg * 4, barY + 34f, paint(muted, 14f, false, Paint.Align.CENTER))
+        c.drawText("Graphic scale bar", barL + seg * 4 + 68f, barY + 13f, paint(muted, 15f))
+
+        // title block
+        c.drawRoundRect(RectF(tbL, bandT, tbR, bandB), 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        c.drawRoundRect(RectF(tbL, bandT, tbR, bandB), 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy; style = Paint.Style.STROKE; strokeWidth = 2.5f })
+        c.drawRect(RectF(tbL, bandT, tbR, bandT + 42f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy })
+        c.drawText("TITLE BLOCK", tbL + 20f, bandT + 29f, paint(0xFFFFFFFF.toInt(), 17f, true).apply { letterSpacing = 0.08f })
+        c.drawText("SMART AI FLOOR PLANNER", (tbR - 20).toFloat(), bandT + 29f, paint(0xFFC9D4F2.toInt(), 15f, true, Paint.Align.RIGHT))
+
+        val roomsOn = project.rooms.filter { it.floor == floor }
+        val areaOn = roomsOn.sumOf { (it.w * it.h / 10000f).toDouble() }.toFloat()
+        val itemsOn = project.items.count { it.floor == floor }
+        val rows = listOf(
+            "PROJECT" to project.name,
+            "DRAWING" to "Furniture & partition layout plan — Floor ${floor + 1}",
+            "CARPET AREA" to formatArea(areaOn, unit),
+            "ROOMS / ITEMS" to "${roomsOn.size} room(s)  •  $itemsOn item(s)",
+            "UNITS / DATE" to "${unit.label}  •  ${java.text.SimpleDateFormat("dd MMM yyyy", Locale.US).format(java.util.Date())}",
+            "STATUS" to "Concept plan • free offline export • not a construction drawing"
+        )
+        var ry = bandT + 74f
+        val cellL = tbL + 20f
+        val cellR = tbR - 20f
+        rows.forEachIndexed { i, (label, value) ->
+            c.drawText(label, cellL, ry, paint(accent, 14f, true).apply { letterSpacing = 0.05f })
+            c.drawText(fitText(value, paint(ink, 20f, i == 0), cellR - cellL), cellL, ry + 26f, paint(ink, 20f, i == 0))
+            ry += 58f
+            if (i < rows.lastIndex) {
+                c.drawLine(cellL, ry - 24f, cellR, ry - 24f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE1E7F2.toInt(); strokeWidth = 1.5f })
+            }
+        }
+
+        // footer
+        c.drawLine(64f, 1694f, (w - 64).toFloat(), 1694f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD3DCEC.toInt(); strokeWidth = 1.5f })
+        c.drawText(
+            "Generated offline for free by Smart AI Floor Planner • support: dethlive@gmail.com • No ads, no paywalls, no accounts",
+            64f, 1722f, paint(muted, 17f)
+        )
+        return bmp
+    }
+
+    private fun configUnitLabel(unit: LengthUnit, cm: Float): String = when (unit) {
+        LengthUnit.FT -> "${String.format(Locale.US, "%.1f", cm / 30.48f)} ft"
+        LengthUnit.IN -> "${String.format(Locale.US, "%.0f", cm / 2.54f)} in"
+        else -> formatLenShort(cm, unit)
+    }
+
     fun toObj(project: Project): String {
         val sb = StringBuilder()
         sb.append("# Smart AI Floor Planner 3D export\n# project: ").append(project.name).append('\n')
@@ -576,19 +812,26 @@ object Exporter {
                 }
             }
 
-            // CAD partition walls on this floor
+            // CAD partition walls on this floor (curved walls are exported as short straight segments)
             val parts = project.partitions.filter { it.floor == fl }
             if (parts.isNotEmpty()) {
                 sb.append("g Partitions_F").append(fl + 1).append('\n')
                 for (p in parts) {
-                    val dx = p.x2 - p.x1
-                    val dy = p.y2 - p.y1
-                    val len = hypot(dx.toDouble(), dy.toDouble()).toFloat()
-                    if (len < 1f) continue
-                    val cx = (p.x1 + p.x2) / 200f
-                    val cz = (p.y1 + p.y2) / 200f
-                    val yaw = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-                    box(cx, baseY, cz, len / 100f, p.thickness / 100f, p.height / 100f, yaw)
+                    if (p.length < 1f) continue
+                    val pts = p.curvePoints(18)
+                    var i = 2
+                    while (i + 1 < pts.size) {
+                        val xa = pts[i - 2]; val ya = pts[i - 1]; val xb = pts[i]; val yb = pts[i + 1]
+                        val dx = xb - xa; val dy = yb - ya
+                        val seg = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                        if (seg >= 0.5f) {
+                            val cx = (xa + xb) / 200f
+                            val cz = (ya + yb) / 200f
+                            val yaw = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                            box(cx, baseY, cz, seg / 100f + 0.012f, p.thickness / 100f, p.height / 100f, yaw)
+                        }
+                        i += 2
+                    }
                 }
             }
         }
@@ -649,13 +892,21 @@ object Exporter {
             )
         }
         for (p in project.partitions) {
-            val len = hypot((p.x2 - p.x1).toDouble(), (p.y2 - p.y1).toDouble()).toFloat()
+            val len = p.curveLength()
             val angle = Math.toDegrees(atan2((p.y2 - p.y1).toDouble(), (p.x2 - p.x1).toDouble())).toFloat()
             row(
-                "Partition", "Wall", (p.floor + 1).toString(), "", "",
+                "Partition", if (abs(p.bulge) >= 1f) "Curved wall" else "Wall", (p.floor + 1).toString(), "", "",
                 formatLen(len, unit), formatLen(p.height, unit), formatLen(p.thickness, unit),
                 "", "", f(p.x1), f(p.y1),
-                "angle ${String.format(Locale.US, "%.1f", angle)}°"
+                "angle ${String.format(Locale.US, "%.1f", angle)}°" + if (abs(p.bulge) >= 1f) "; curve bulge ${formatLenShort(abs(p.bulge), unit)}" else ""
+            )
+        }
+        for (d in project.dimensions) {
+            row(
+                "Dimension", "Pinned dimension", (d.floor + 1).toString(), "", "",
+                formatLen(d.length, unit), "", "",
+                "", "", f(d.x1), f(d.y1),
+                "from (${formatLenShort(d.x1, unit)}, ${formatLenShort(d.y1, unit)}) to (${formatLenShort(d.x2, unit)}, ${formatLenShort(d.y2, unit)})"
             )
         }
         for (l in project.labels) {

@@ -197,10 +197,12 @@ fun Project.hitTestPartition(px: Float, py: Float, tolerance: Float, floor: Int?
         val dx = p.x2 - p.x1
         val dy = p.y2 - p.y1
         val len2 = dx * dx + dy * dy
-        val t = if (len2 <= 0f) 0f else (((px - p.x1) * dx + (py - p.y1) * dy) / len2).coerceIn(0f, 1f)
-        val qx = p.x1 + dx * t
-        val qy = p.y1 + dy * t
-        val d = hypot(px - qx, py - qy)
+        val (qx, qy, d) = if (abs(p.bulge) < 0.01f) {
+            val t = if (len2 <= 0f) 0f else (((px - p.x1) * dx + (py - p.y1) * dy) / len2).coerceIn(0f, 1f)
+            val sx = p.x1 + dx * t
+            val sy = p.y1 + dy * t
+            Triple(sx, sy, hypot((px - sx).toDouble(), (py - sy).toDouble()).toFloat())
+        } else p.nearestOnCurve(px, py)
         val lim = tolerance + p.thickness / 2f
         if (d <= lim && d < bestDist) {
             bestDist = d
@@ -224,3 +226,119 @@ fun Project.hitTestLabel(px: Float, py: Float, tolerance: Float, floor: Int? = n
     }
     return best
 }
+
+// ------------------------------------------------------------------ Curved partitions & dimensions
+
+/** Quadratic Bezier control point: chord midpoint pushed sideways so the curve midpoint sits [Partition.bulge] cm off the chord. */
+fun Partition.controlPoint(): Pair<Float, Float> {
+    val mx = (x1 + x2) / 2f
+    val my = (y1 + y2) / 2f
+    val dx = x2 - x1
+    val dy = y2 - y1
+    val len = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+    if (len < 0.001f || abs(bulge) < 0.001f) return mx to my
+    val nx = -dy / len
+    val ny = dx / len
+    return (mx + nx * bulge * 2f) to (my + ny * bulge * 2f)
+}
+
+/** Point on a partition's centre line for t in 0..1 (straight line when bulge is zero). */
+fun Partition.curvePoint(t: Float): Pair<Float, Float> {
+    val (cx, cy) = controlPoint()
+    val u = 1f - t
+    val px = u * u * x1 + 2f * u * t * cx + t * t * x2
+    val py = u * u * y1 + 2f * u * t * cy + t * t * y2
+    return px to py
+}
+
+/** Flattened polyline [x0,y0,x1,y1,...] along the partition centre line. */
+fun Partition.curvePoints(steps: Int = 24): FloatArray {
+    val n = steps.coerceAtLeast(2)
+    val out = FloatArray((n + 1) * 2)
+    val (cx, cy) = controlPoint()
+    for (i in 0..n) {
+        val t = i.toFloat() / n
+        val u = 1f - t
+        out[i * 2] = u * u * x1 + 2f * u * t * cx + t * t * x2
+        out[i * 2 + 1] = u * u * y1 + 2f * u * t * cy + t * t * y2
+    }
+    return out
+}
+
+/** True arc length of the partition centre line (polyline approximation). */
+fun Partition.curveLength(): Float {
+    if (abs(bulge) < 0.01f) return length
+    val pts = curvePoints(20)
+    var total = 0f
+    var i = 2
+    while (i + 1 < pts.size) {
+        total += hypot((pts[i] - pts[i - 2]).toDouble(), (pts[i + 1] - pts[i - 1]).toDouble()).toFloat()
+        i += 2
+    }
+    return total
+}
+
+/** Point at the visual middle of the curve plus its tangent direction (for drawing the bend handle). */
+fun Partition.curveMidpoint(): Pair<Float, Float> = curvePoint(0.5f)
+
+/** Signed perpendicular offset of a plan point from the chord — becomes the new bulge when the bend handle is dragged. */
+fun Partition.bulgeToward(px: Float, py: Float): Float {
+    val dx = x2 - x1
+    val dy = y2 - y1
+    val len = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+    if (len < 0.001f) return 0f
+    val nx = -dy / len
+    val ny = dx / len
+    val mx = (x1 + x2) / 2f
+    val my = (y1 + y2) / 2f
+    return ((px - mx) * nx + (py - my) * ny).coerceIn(-160f, 160f)
+}
+
+/** Closest sample on a partition curve: returns (x, y, distance). */
+fun Partition.nearestOnCurve(px: Float, py: Float): Triple<Float, Float, Float> {
+    val pts = curvePoints(24)
+    var bestX = x1
+    var bestY = y1
+    var bestD = Float.MAX_VALUE
+    var i = 2
+    while (i + 1 < pts.size) {
+        val ax = pts[i - 2]; val ay = pts[i - 1]
+        val bx = pts[i]; val by = pts[i + 1]
+        val dx = bx - ax; val dy = by - ay
+        val len2 = dx * dx + dy * dy
+        val t = if (len2 <= 0f) 0f else (((px - ax) * dx + (py - ay) * dy) / len2).coerceIn(0f, 1f)
+        val qx = ax + dx * t
+        val qy = ay + dy * t
+        val d = hypot((px - qx).toDouble(), (py - qy).toDouble()).toFloat()
+        if (d < bestD) {
+            bestD = d; bestX = qx; bestY = qy
+        }
+        i += 2
+    }
+    return Triple(bestX, bestY, bestD)
+}
+
+/** Hit-test a dimension line on a floor (distance to its segment, including the text midpoint). */
+fun Project.hitTestDimension(px: Float, py: Float, tolerance: Float, floor: Int? = null): DimensionLine? {
+    var best: DimensionLine? = null
+    var bestDist = tolerance
+    for (d in dimensions.asReversed()) {
+        if (floor != null && d.floor != floor) continue
+        val dx = d.x2 - d.x1
+        val dy = d.y2 - d.y1
+        val len2 = dx * dx + dy * dy
+        val t = if (len2 <= 0f) 0f else (((px - d.x1) * dx + (py - d.y1) * dy) / len2).coerceIn(0f, 1f)
+        val qx = d.x1 + dx * t
+        val qy = d.y1 + dy * t
+        val dist = hypot((px - qx).toDouble(), (py - qy).toDouble()).toFloat()
+        if (dist <= bestDist) {
+            bestDist = dist
+            best = d
+        }
+    }
+    return best
+}
+
+/** Bounding box [minX,minY,maxX,maxY] of a dimension line. */
+fun DimensionLine.bounds(): FloatArray =
+    floatArrayOf(min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2))

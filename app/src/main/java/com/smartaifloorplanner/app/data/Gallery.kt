@@ -20,9 +20,16 @@ private class DesignBuilder(val name: String, val floors: Int, val floorHeight: 
     val openings = mutableListOf<Opening>()
     val partitions = mutableListOf<Partition>()
     val labels = mutableListOf<PlanLabel>()
+    val dimensions = mutableListOf<DimensionLine>()
     private var roof = false
+    private var roofType = "gabled"
+    private var roofColor = 0xFFA6513F.toInt()
+    private var roofPitch = 32f
+    private var roofOverhang = 35f
 
-    fun withRoof() { roof = true }
+    fun withRoof(type: String = "gabled", color: Int = 0xFFA6513F.toInt(), pitch: Float = 32f, overhang: Float = 35f) {
+        roof = true; roofType = type; roofColor = color; roofPitch = pitch; roofOverhang = overhang
+    }
 
     fun room(
         roomName: String,
@@ -70,8 +77,16 @@ private class DesignBuilder(val name: String, val floors: Int, val floorHeight: 
         labels.add(PlanLabel(floor = floor, x = x, y = y, text = text))
     }
 
-    fun partition(floor: Int, x1: Float, y1: Float, x2: Float, y2: Float) {
-        partitions.add(Partition(floor = floor, x1 = x1, y1 = y1, x2 = x2, y2 = y2))
+    fun partition(floor: Int, x1: Float, y1: Float, x2: Float, y2: Float, bulge: Float = 0f) {
+        partitions.add(Partition(floor = floor, x1 = x1, y1 = y1, x2 = x2, y2 = y2, bulge = bulge))
+    }
+
+    fun curvedPartition(floor: Int, x1: Float, y1: Float, x2: Float, y2: Float, bulge: Float = 55f) {
+        partitions.add(Partition(floor = floor, x1 = x1, y1 = y1, x2 = x2, y2 = y2, bulge = bulge))
+    }
+
+    fun dimension(floor: Int, x1: Float, y1: Float, x2: Float, y2: Float) {
+        dimensions.add(DimensionLine(floor = floor, x1 = x1, y1 = y1, x2 = x2, y2 = y2))
     }
 
     fun build(): Project = Project(
@@ -86,9 +101,14 @@ private class DesignBuilder(val name: String, val floors: Int, val floorHeight: 
         floorHeight = floorHeight,
         partitions = partitions,
         labels = labels,
+        dimensions = dimensions,
         updatedAt = System.currentTimeMillis(),
         template = "gallery",
-        roofEnabled = roof
+        roofEnabled = roof,
+        roofType = roofType,
+        roofColor = roofColor,
+        roofPitch = roofPitch,
+        roofOverhang = roofOverhang
     )
 }
 
@@ -364,6 +384,96 @@ object Gallery {
                 item("plant", 410f, 722f, 0, 1)
                 label("Reception", 310f, 478f)
                 label("F1 · Startup studio office · 5 rooms", 20f, -26f)
+                dimension(0, 0f, 0f, 640f, 0f)
+                dimension(0, 1020f, -24f, 1020f, 780f)
+            }.build()
+        },
+
+        GalleryDesign("garden_retreat", "Garden Retreat Villa", "Curved living room, outdoor kitchen, gazebo, pond & hip roof", "🌿", 1, 5, 108.6f) {
+            DesignBuilder("Gallery · Garden Retreat", 1).apply {
+                withRoof("hip", 0xFF546E7A.toInt(), 34f, 55f)
+                room("Living Room", 0f, 0f, 520f, 420f, style = "living", floorColor = OAK)
+                room("Bedroom", 520f, 0f, 400f, 300f, style = "bedroom", floorColor = WOOD)
+                room("Kitchen", 520f, 300f, 400f, 160f, style = "kitchen", floorType = "Tile", floorColor = TILE)
+                room("Garden", 0f, 420f, 920f, 360f, style = "studio", floorType = "Concrete", floorColor = 0xFFB8C4A8.toInt(), furnish = false)
+                room("Gazebo Deck", 0f, 780f, 300f, 240f, style = "studio", floorType = "Wood", floorColor = 0xFFC8A27A.toInt(), furnish = false)
+                curvedPartition(0, 260f, 70f, 260f, 330f, bulge = 65f)
+                item("outdoor_sofa", 420f, 480f, 0, 0)
+                item("coffee_table", 420f, 560f, 0, 0)
+                item("outdoor_kitchen", 600f, 452f, 0, 0)
+                itemSized("pergola", 760f, 530f, 240f, 150f, 250f, rotation = 0f)
+                item("dining_set", 760f, 530f, 0f, 0)
+                item("gazebo", 150f, 900f, 0f, 0)
+                item("pathway", 300f, 720f, 0f, 0)
+                item("pathway", 420f, 720f, 90f, 0)
+                item("pond", 150f, 660f, 0f, 0)
+                item("garden_light", 60f, 740f, 0f, 0)
+                item("garden_light", 880f, 440f, 0f, 0)
+                item("plant", 30f, 445f, 0, 0)
+                item("plant", 880f, 740f, 0, 1)
+                label("🌿 Garden & outdoor kitchen", 30f, 446f)
+                dimension(0, 0f, 0f, 920f, 0f)
+                dimension(0, -24f, 0f, -24f, 420f)
+                label("F1 · Garden retreat · curved feature wall", 20f, -46f)
+            }.build()
+        },
+
+        GalleryDesign("courtyard_haveli", "Courtyard Haveli", "Two floors around a courtyard, curved arches, shed roof & fountain", "🏛️", 2, 7, 126.4f) {
+            DesignBuilder("Gallery · Courtyard Haveli", 2, floorHeight = 290f).apply {
+                withRoof("shed", 0xFFB87333.toInt(), 26f, 50f)
+                // Floor 0: U-shape around the courtyard
+                room("Courtyard", 0f, 0f, 460f, 380f, floor = 0, style = "studio", floorType = "Marble", floorColor = 0xFFE8E0D0.toInt(), furnish = false)
+                room("Living Room", 460f, 0f, 420f, 380f, floor = 0, style = "living", floorColor = OAK)
+                room("Dining", 0f, 380f, 460f, 260f, floor = 0, style = "living", floorColor = OAK)
+                room("Kitchen", 460f, 380f, 420f, 260f, floor = 0, style = "kitchen", floorType = "Tile", floorColor = TILE)
+                curvedPartition(0, 460f, 0f, 460f, 380f, bulge = -70f)
+                item("fountain", 230f, 190f, 0f, 0)
+                item("outdoor_sofa", 110f, 300f, 0, 0)
+                item("outdoor_sofa", 350f, 300f, 180, 1)
+                item("garden_light", 70f, 70f, 0f, 0)
+                item("garden_light", 390f, 70f, 0f, 0)
+                item("garden_light", 70f, 310f, 0f, 0)
+                item("garden_light", 390f, 310f, 0f, 0)
+                item("plant", 40f, 40f, 0, 0)
+                item("plant", 420f, 40f, 0, 1)
+                item("plant", 40f, 340f, 0, 1)
+                item("planter_box", 230f, 356f, 0, 0)
+                label("Courtyard fountain", 170f, 460f, floor = 0)
+                dimension(0, 0f, 0f, 460f, 0f)
+                dimension(0, 0f, -26f, 0f, 380f)
+                label("F1 · Courtyard, living, dining & kitchen", 460f, 660f, floor = 0)
+                // Floor 1
+                room("Master Bedroom", 0f, 0f, 460f, 380f, floor = 1, style = "bedroom", floorColor = WOOD)
+                room("Study", 460f, 0f, 420f, 380f, floor = 1, style = "office", floorColor = SAGE)
+                room("Family Lounge", 0f, 380f, 460f, 260f, floor = 1, style = "living", floorColor = OAK)
+                room("Bath", 460f, 380f, 420f, 260f, floor = 1, style = "bathroom", floorType = "Tile", floorColor = BATH)
+                item("terrace_deck", 24f, 380f, 0f, 0, floor = 1)
+                dimension(1, 0f, 0f, 460f, 0f)
+                label("F2 · Bedrooms, study & family lounge", 20f, 660f, floor = 1)
+            }.build()
+        },
+
+        GalleryDesign("minimal_penthouse", "Minimal Penthouse", "Flat roof, open studio, curved glass wall & 360° views", "🌆", 1, 4, 78.3f) {
+            DesignBuilder("Gallery · Minimal Penthouse", 1, floorHeight = 300f).apply {
+                withRoof("flat", 0xFF37474F.toInt(), 15f, 45f)
+                room("Open Living", 0f, 0f, 560f, 420f, style = "living", floorColor = 0xFFE6D3B3.toInt())
+                room("Bedroom", 560f, 0f, 420f, 300f, style = "bedroom", floorColor = OAK)
+                room("Bath", 560f, 300f, 420f, 120f, style = "bathroom", floorType = "Tile", floorColor = BATH)
+                room("Sky Terrace", 0f, 420f, 980f, 260f, style = "studio", floorType = "Concrete", floorColor = GREY, furnish = false)
+                curvedPartition(0, 280f, 120f, 280f, 380f, bulge = -75f)
+                curvedPartition(0, 280f, 380f, 480f, 380f, bulge = 48f)
+                item("outdoor_sofa", 220f, 500f, 0, 0)
+                item("coffee_table", 220f, 570f, 0, 0)
+                item("pathway", 560f, 500f, 0, 0)
+                item("pathway", 700f, 500f, 0, 0)
+                item("garden_light", 840f, 460f, 0f, 0)
+                item("planter_box", 860f, 640f, 0, 0)
+                item("plant", 60f, 460f, 0, 0)
+                item("plant", 920f, 460f, 0, 1)
+                label("Sky terrace", 30f, 446f)
+                dimension(0, 0f, 0f, 980f, 0f)
+                dimension(0, -26f, 0f, -26f, 420f)
+                label("F1 · Minimal penthouse · curved glass feature wall", 20f, -48f)
             }.build()
         }
     )
