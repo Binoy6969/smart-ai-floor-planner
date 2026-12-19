@@ -284,7 +284,9 @@ data class Project(
     /** Eave overhang in centimetres (0..150). */
     val roofOverhang: Float = 35f,
     /** 3D lighting mood preset id: Day, Golden, Night, Studio or Cozy. */
-    val lighting: String = "Day"
+    val lighting: String = "Day",
+    /** Editable, persisted electrical / plumbing / lighting plans (one per kind per floor). */
+    val servicePlans: List<ServicePlanData> = emptyList()
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name)
@@ -313,6 +315,7 @@ data class Project(
         .put("roofPitch", roofPitch.toDouble())
         .put("roofOverhang", roofOverhang.toDouble())
         .put("lighting", lighting)
+        .put("servicePlans", JSONArray().apply { servicePlans.forEach { put(it.toJson()) } })
 
     companion object {
         fun fromJson(o: JSONObject): Project {
@@ -334,6 +337,9 @@ data class Project(
             val dimensions = mutableListOf<DimensionLine>()
             val da = o.optJSONArray("dimensions") ?: JSONArray()
             for (i in 0 until da.length()) dimensions.add(DimensionLine.fromJson(da.getJSONObject(i)))
+            val servicePlans = mutableListOf<ServicePlanData>()
+            val spa = o.optJSONArray("servicePlans") ?: JSONArray()
+            for (i in 0 until spa.length()) servicePlans.add(ServicePlanData.fromJson(spa.getJSONObject(i)))
             val maxFloor = maxOf(
                 0,
                 rooms.maxOfOrNull { it.floor } ?: 0,
@@ -370,7 +376,8 @@ data class Project(
                 roofColor = o.optLong("roofColor", 0xFFA6513FL).toInt(),
                 roofPitch = o.optDouble("roofPitch", 32.0).toFloat().coerceIn(10f, 60f),
                 roofOverhang = o.optDouble("roofOverhang", 35.0).toFloat().coerceIn(0f, 150f),
-                lighting = o.optString("lighting", "Day").ifBlank { "Day" }
+                lighting = o.optString("lighting", "Day").ifBlank { "Day" },
+                servicePlans = servicePlans
             )
         }
     }

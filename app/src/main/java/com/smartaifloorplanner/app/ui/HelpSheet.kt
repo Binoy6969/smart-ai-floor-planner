@@ -26,7 +26,7 @@ import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.Gallery
 import com.smartaifloorplanner.app.data.ProjectStore
 
-private const val APP_VERSION = "1.5.0"
+private const val APP_VERSION = "1.6.0"
 
 private data class HelpSection(
     val emoji: String,
@@ -205,13 +205,31 @@ private fun helpSections(): List<HelpSection> = listOf(
     HelpSection(
         "🔌", "Pro Tools — service plans, layers, DXF, GLB, blueprint, listing, GIF",
         listOf(
-            "• Open ⋮ → 🔌 Service plans (Electrical / Plumbing / Lighting) to generate deterministic service-plan overlays for the active floor (symbols, circuits, legend, notes) and save them to Pictures/Smart AI Floor Planner.",
+            "• Tap ⚡ Services in the top bar (or the ⚡ tool in the dock, or ⋮ → 🛠️ Pro Tools → Service plans) to open the editable service-plan sheet. Choose Electrical / Plumbing / Lighting and a floor; plans are generated from the rooms then saved with the project.",
+            "• Edit any point (symbol, description, specification, room, circuit, quantity, watts each, X/Y in cm), any run (kind, size, endpoints) and any circuit (name, area, points, load, diversity %, cable, breaker). Add or delete entries and notes, then Regenerate to rebuild from the plan.",
+            "• Sheet renders a title block, schematic plan, symbol legend, circuit / fixture schedule with connected load and diversified demand, and engineering notes. Overlay draws the service symbols over the floor plan; DXF exports points and runs on POINTS/RUNS/LABELS layers.",
             "• 🧩 Layer exports saves base / walls / openings / furniture / labels PNGs plus an all-layers composite.",
+
             "• 📐 Export CAD (DXF) writes an original ASCII DXF (R12) with WALLS / OPENINGS / FURNITURE / LABELS layers (rooms, partitions, openings, furniture footprints, labels, dimensions).",
             "• 🧊 Export 3D model (GLB) writes an original glTF 2.0 binary (.glb) reusing the 3D scene mesh with positions, normals and vertex colours.",
             "• 📄 Blueprint sheet and 🏠 Real-estate listing save blueprint-style and listing-style renders (PNG).",
             "• 🎞 Animated plan GIF (turntable) rotates the floor plan into a looping animated GIF; 🎥 3D turntable GIF captures the 3D view from 12 angles (open 3D first). Both save to Pictures/Smart AI Floor Planner.",
             "• All Pro Tools are free, offline and original — no accounts, ads, paywalls or cloud services."
+        )
+    ),
+    HelpSection(
+        "🧰", "My Library — your furniture & finishes",
+        listOf(
+            "• Open ⋮ → 🧰 My library to create custom furniture (name, category, emoji, real width/depth/height in cm, colour) and place it on the plan at true scale. It appears in 2D, 3D, renders and exports, and is stored only on this device.",
+            "• Create custom finishes (name, floor type from Wood / Herringbone / Tile / Marble / Terrazzo / Concrete / Carpet / Checker, colour) and apply them to one room or all rooms. Finishes are procedural original patterns — no downloaded textures.",
+            "• Custom pieces are reusable in every project. Unlike photo-to-3D services, pieces are defined by real dimensions you type in — no uploads, no credits and no account."
+        )
+    ),
+    HelpSection(
+        "🧬", "Design variations",
+        listOf(
+            "• Open ⋮ → 🧬 Design variations, type a brief (e.g. \"modern 2BHK apartment\") and tap Generate to get several distinct, editable plans in different styles.",
+            "• Tap Load on any option to open it in the editor. Undo ↶ restores your previous plan."
         )
     ),
     HelpSection(

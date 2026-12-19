@@ -138,6 +138,14 @@ import com.smartaifloorplanner.app.data.PlanLayer
 import com.smartaifloorplanner.app.data.ServiceKind
 import com.smartaifloorplanner.app.data.ServicePlanRenderer
 import com.smartaifloorplanner.app.data.ServicePlans
+import com.smartaifloorplanner.app.data.ServicePlanData
+import com.smartaifloorplanner.app.data.CustomLibrary
+import com.smartaifloorplanner.app.data.CustomPiece
+import com.smartaifloorplanner.app.data.CustomFinish
+import com.smartaifloorplanner.app.data.DesignVariations
+import com.smartaifloorplanner.app.data.ServicePlanSheet as ServiceSheetRenderer
+import com.smartaifloorplanner.app.data.servicePlan
+import com.smartaifloorplanner.app.data.withServicePlan
 import com.smartaifloorplanner.app.data.Project
 import com.smartaifloorplanner.app.data.ProjectStore
 import com.smartaifloorplanner.app.data.RoofStyles
@@ -238,6 +246,15 @@ fun EditorScreen(
     var traceOpen by remember { mutableStateOf(false) }
     var estimateOpen by remember { mutableStateOf(false) }
     var proToolsOpen by remember { mutableStateOf(false) }
+    var serviceOpen by remember { mutableStateOf(false) }
+    var serviceKind by remember { mutableStateOf(ServiceKind.ELECTRICAL) }
+    var serviceFloor by remember { mutableStateOf(0) }
+    var libraryOpen by remember { mutableStateOf(false) }
+    var variationsOpen by remember { mutableStateOf(false) }
+    var customPieces by remember { mutableStateOf(CustomLibrary.pieces(context)) }
+    var customFinishes by remember { mutableStateOf(CustomLibrary.finishes(context)) }
+    var libraryRoom by remember { mutableStateOf("") }
+    var variants by remember { mutableStateOf(emptyList<Pair<String, Project>>()) }
     var viewport by remember { mutableStateOf<PlanViewport?>(null) }
     var catalogDrag by remember { mutableStateOf<CatalogDrag?>(null) }
     var catalogPanelTopWindow by remember { mutableFloatStateOf(0f) }
@@ -976,15 +993,40 @@ fun EditorScreen(
                     }
                     "svc_plan" -> {
                         val fl = activeFloor
-                        var lastPath = ""
                         withContext(Dispatchers.Default) {
                             for (kind in ServiceKind.entries) {
-                                val plan = ServicePlans.build(project, kind, fl)
-                                val bmp = ServicePlanRenderer.bitmap(project, unit, fl, plan)
-                                lastPath = Exporter.saveBitmapToPictures(context, bmp, project.name + "_" + kind.id)
+                                val data = project.servicePlan(kind, fl) ?: ServicePlans.buildData(project, kind, fl)
+                                Exporter.saveBitmapToPictures(context, ServiceSheetRenderer.sheet(project, unit, data), project.name + "_" + kind.id + "_sheet")
+                                Exporter.saveBitmapToPictures(context, ServiceSheetRenderer.overlay(project, unit, data), project.name + "_" + kind.id + "_overlay")
                             }
                         }
-                        toast("✅ Service plans (Electrical / Plumbing / Lighting) saved for floor ${fl + 1}: $lastPath")
+                        toast("✅ Service sheets + overlays (Electrical / Plumbing / Lighting) saved for floor ${fl + 1}")
+                    }
+                    "svc_sheet", "svc_overlay", "svc_dxf", "svc_share" -> {
+                        val fl = serviceFloor
+                        val data = project.servicePlan(serviceKind, fl) ?: ServicePlans.buildData(project, serviceKind, fl)
+                        when (kind) {
+                            "svc_sheet" -> {
+                                val bmp = withContext(Dispatchers.Default) { ServiceSheetRenderer.sheet(project, unit, data) }
+                                val path = withContext(Dispatchers.IO) { Exporter.saveBitmapToPictures(context, bmp, project.name + "_" + serviceKind.id + "_sheet") }
+                                toast("✅ Service sheet saved: $path")
+                            }
+                            "svc_overlay" -> {
+                                val bmp = withContext(Dispatchers.Default) { ServiceSheetRenderer.overlay(project, unit, data) }
+                                val path = withContext(Dispatchers.IO) { Exporter.saveBitmapToPictures(context, bmp, project.name + "_" + serviceKind.id + "_overlay") }
+                                toast("✅ Service overlay saved: $path")
+                            }
+                            "svc_dxf" -> {
+                                val text = withContext(Dispatchers.Default) { CadExporter.buildService(data) }
+                                val file = withContext(Dispatchers.IO) { Exporter.writeExportFile(context, safeFile(project.name) + "_" + serviceKind.id + ".dxf", text) }
+                                Exporter.shareFile(context, file, "text/plain", "Share service plan DXF")
+                            }
+                            "svc_share" -> {
+                                val bmp = withContext(Dispatchers.Default) { ServiceSheetRenderer.sheet(project, unit, data) }
+                                val file = withContext(Dispatchers.IO) { Exporter.saveBitmapFile(context, bmp, safeFile(project.name) + "_" + serviceKind.id + "_sheet.png") }
+                                Exporter.shareFile(context, file, "image/png", "Share service sheet")
+                            }
+                        }
                     }
                     "layers" -> {
                         val fl = activeFloor
@@ -1257,6 +1299,15 @@ fun EditorScreen(
                     ) {
                         Text("✨ AI", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
                     }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFF7C3AED),
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .clickable { serviceFloor = activeFloor; serviceOpen = true }
+                    ) {
+                        Text("⚡ Services", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                    }
                     Box {
                         TextButton(onClick = { menuOpen = true }) { Text("⋮", fontSize = 20.sp, color = Color.White) }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -1264,6 +1315,14 @@ fun EditorScreen(
                             DropdownMenuItem(
                                 text = { Text("🖼️ Gallery designs") },
                                 onClick = { menuOpen = false; galleryOpen = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("🧬 Design variations (compare options)") },
+                                onClick = { menuOpen = false; variationsOpen = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("🧰 My library (furniture & finishes)") },
+                                onClick = { menuOpen = false; libraryOpen = true }
                             )
                             DropdownMenuItem(
                                 text = { Text("🏢 Floors & storey height") },
@@ -1964,6 +2023,10 @@ fun EditorScreen(
                                 clearSelection()
                                 toast("Drag between two points to measure")
                             }
+                            ModeButton("⚡\nServices", false, Modifier.width(66.dp)) {
+                                serviceFloor = activeFloor
+                                serviceOpen = true
+                            }
                             ModeButton("🚪\nDoor", pendingOpening?.openingKind == "door" || pendingOpening?.openingKind == "double" || pendingOpening?.openingKind == "sliding", Modifier.width(62.dp)) {
                                 pendingOpening = Catalog.find("door")
                                 mode = EditorMode.Select
@@ -2376,6 +2439,68 @@ fun EditorScreen(
                         toast(msg.second)
                     }
                 }
+            )
+        }
+    }
+
+    if (variationsOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { variationsOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            VariationsSheet(
+                unit = unit,
+                variants = variants,
+                onGenerate = { brief -> variants = DesignVariations.generate(brief) },
+                onPick = { picked ->
+                    variationsOpen = false
+                    commit(picked)
+                    activeFloor = 0
+                    toast("Variation loaded — Undo restores your previous plan")
+                }
+            )
+        }
+    }
+
+    if (libraryOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { libraryOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            LibrarySheet(
+                project = project,
+                unit = unit,
+                pieces = customPieces,
+                finishes = customFinishes,
+                onSavePieces = { list -> customPieces = list; CustomLibrary.savePieces(context, list) },
+                onSaveFinishes = { list -> customFinishes = list; CustomLibrary.saveFinishes(context, list) },
+                onPlace = { piece ->
+                    libraryOpen = false
+                    addFromCatalog(piece.asCatalogItem())
+                },
+                onApplyFinish = { finish, room ->
+                    commit(project.copy(rooms = project.rooms.map { r ->
+                        if (room == null || r.name == room) r.copy(floorType = finish.floorType, floorColor = finish.color) else r
+                    }))
+                    toast("✅ ${finish.name} applied to ${room ?: "all rooms"} — see it in the 2D plan, 3D and exports")
+                },
+                onRoomSelected = { libraryRoom = it },
+                selectedRoom = libraryRoom
+            )
+        }
+    }
+
+    if (serviceOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { serviceOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            ServicePlanSheet(
+                project = project,
+                unit = unit,
+                activeFloor = serviceFloor,
+                onApply = { commit(it) },
+                onExport = { doExport(it) }
             )
         }
     }

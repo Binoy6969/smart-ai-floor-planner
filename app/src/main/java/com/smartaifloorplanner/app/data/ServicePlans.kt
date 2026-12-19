@@ -431,6 +431,136 @@ object ServicePlans {
             legend = legend, notes = notes, totalLoadW = total, schedule = schedule
         )
     }
+
+    // ------------------------------------------------------------------ advanced editable data
+
+    /** Builds a fully detailed, persisted plan from the deterministic engine. */
+    fun buildData(project: Project, kind: ServiceKind, floor: Int, name: String? = null): ServicePlanData {
+        val legacy = build(project, kind, floor)
+        val fixtures = legacy.points.map { pt ->
+            ServiceFixture(
+                symbol = pt.symbol,
+                label = pt.label,
+                x = pt.x, y = pt.y,
+                loadW = pt.loadW,
+                circuit = pt.circuit,
+                spec = specFor(kind, pt.symbol),
+                room = project.rooms.firstOrNull { it.floor == floor && it.contains(pt.x, pt.y) }?.name ?: "—"
+            )
+        }
+        val runs = legacy.lines.map { l ->
+            ServiceRun(
+                x1 = l.x1, y1 = l.y1, x2 = l.x2, y2 = l.y2,
+                kind = l.kind,
+                size = when (kind) {
+                    ServiceKind.ELECTRICAL -> "2.5 mm²"
+                    ServiceKind.PLUMBING -> if (l.kind == "drain") "75 mm" else "20 mm"
+                    ServiceKind.LIGHTING -> "1.5 mm²"
+                }
+            )
+        }
+        val circuits = when (kind) {
+            ServiceKind.LIGHTING -> buildLightingCircuits(fixtures)
+            ServiceKind.ELECTRICAL -> buildElectricalCircuits(fixtures)
+            ServiceKind.PLUMBING -> emptyList()
+        }
+        val extra = when (kind) {
+            ServiceKind.ELECTRICAL -> listOf(
+                "Cable sizes are indicative copper, multicore, 90 °C; derate for grouping and ambient temperature.",
+                "Split large circuits, verify voltage drop (< 3.5% final circuit) and coordinate breakers with the distribution board."
+            )
+            ServiceKind.PLUMBING -> listOf(
+                "Provide traps and vents at every fixture; slope 40 mm drains 1:60 and 75–110 mm drains 1:100.",
+                "Pressure-test supply lines before closing walls; insulate hot lines and provide isolation valves at each wet room."
+            )
+            ServiceKind.LIGHTING -> listOf(
+                "Illuminance targets by room: living 150 lx, kitchen 300 lx, bedroom 100 lx, bath 150 lx, study 300 lx.",
+                "Use CRI ≥ 90; 2700–3000 K in living/bedrooms, 3500–4000 K in kitchen/bathrooms."
+            )
+        }
+        return ServicePlanData(
+            kind = kind.id,
+            floor = floor,
+            name = name ?: "${kind.title} — Floor ${floor + 1}",
+            fixtures = fixtures,
+            runs = runs,
+            circuits = circuits,
+            notes = legacy.notes + extra,
+            updatedAt = System.currentTimeMillis()
+        )
+    }
+
+    private fun buildElectricalCircuits(fixtures: List<ServiceFixture>): List<ServiceCircuit> {
+        return fixtures.groupBy { it.circuit.ifBlank { "Misc" } }.map { (circuit, items) ->
+            val load = items.sumOf { it.loadW * it.qty }
+            val heavy = items.any { it.symbol in setOf("AC", "WH", "K", "R") }
+            val socket = items.any { it.symbol in setOf("S", "TV", "WP") }
+            ServiceCircuit(
+                name = circuit,
+                area = items.map { it.room }.distinct().joinToString(", "),
+                points = items.sumOf { it.qty },
+                loadW = load,
+                diversity = if (heavy) 0.8f else if (socket) 0.6f else 0.9f,
+                cable = if (heavy) "4 mm²" else if (socket) "2.5 mm²" else "1.5 mm²",
+                breaker = if (heavy) "32 A" else if (socket) "16 A" else "6 A",
+                notes = items.map { it.symbol }.distinct().joinToString(", ")
+            )
+        }.sortedBy { it.name }
+    }
+
+    private fun buildLightingCircuits(fixtures: List<ServiceFixture>): List<ServiceCircuit> {
+        val load = fixtures.sumOf { it.loadW * it.qty }
+        return listOf(
+            ServiceCircuit(
+                name = "L1",
+                area = "All rooms",
+                points = fixtures.sumOf { it.qty },
+                loadW = load,
+                diversity = 0.9f,
+                cable = if (load > 1200) "2.5 mm²" else "1.5 mm²",
+                breaker = if (load > 1200) "16 A" else "6 A",
+                notes = "Lighting final circuit"
+            )
+        )
+    }
+
+    private fun specFor(kind: ServiceKind, symbol: String): String = when (kind) {
+        ServiceKind.ELECTRICAL -> when (symbol) {
+            "DB" -> "8-way distribution board, 30 mA RCD"
+            "L" -> "12 W LED luminaire, ~1000 lm"
+            "F" -> "Ceiling fan, 60 W"
+            "S" -> "6 A switched socket, 2.5 mm²"
+            "SW" -> "6 A switch board"
+            "AC" -> "16 A AC point, 4 mm²"
+            "WH" -> "16 A water-heater point, 4 mm²"
+            "K" -> "16 A kitchen power point, 4 mm²"
+            "R" -> "Refrigerator point, 2.5 mm²"
+            "TV" -> "TV / media point, 2.5 mm²"
+            "WP" -> "IP65 weatherproof point, 2.5 mm²"
+            else -> "Electrical point"
+        }
+        ServiceKind.PLUMBING -> when (symbol) {
+            "IN" -> "25 mm incoming supply / riser"
+            "WC" -> "WC, 15 mm feed, 100 mm drain"
+            "WB" -> "Wash basin, 15 mm feed, 40 mm drain"
+            "SH" -> "Shower, 15 mm feed, 40 mm floor drain"
+            "WH" -> "Water heater, 20 mm feed"
+            "SK" -> "Kitchen sink, 20 mm feed, 40 mm drain"
+            "FD" -> "Floor drain, 75 mm"
+            "WM" -> "Washing machine, 15 mm feed, 40 mm drain"
+            "TP" -> "Garden tap, 20 mm feed"
+            "WT" -> "Overhead tank outlet, 25 mm"
+            "DS" -> "100 mm drain stack with vent"
+            else -> "Plumbing fixture"
+        }
+        ServiceKind.LIGHTING -> when (symbol) {
+            "L" -> "LED panel 15 W / 1200 lm / 4000 K / CRI ≥ 90"
+            "T" -> "Task / mirror light 9 W / 3000 K"
+            "P" -> "Dining pendant 18 W / 3000 K"
+            "A" -> "Accent / night light 9 W / 2700 K"
+            else -> "Luminaire"
+        }
+    }
 }
 
 /** Draws a service plan on top of a washed-out floor plan in the exact same frame as Exporter.planBitmap. */

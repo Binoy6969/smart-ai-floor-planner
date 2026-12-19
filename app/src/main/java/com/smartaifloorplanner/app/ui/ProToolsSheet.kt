@@ -36,7 +36,7 @@ private data class ProTool(
 )
 
 private val PRO_TOOLS = listOf(
-    ProTool("svc_plan", "🔌", "Service plans", "Electrical, plumbing & lighting schematics with symbols, circuits, legend and notes"),
+    ProTool("svc_plan", "🔌", "Service plans", "Editable Electrical, Plumbing & Lighting plans: sheet + overlay with symbols, circuits, legend and engineering notes — edit via ⚡ Services"),
     ProTool("layers", "🧩", "Layer exports", "Base, walls, openings, furniture and labels as separate PNGs, plus a composite"),
     ProTool("dxf", "📐", "CAD export (DXF)", "ASCII DXF with WALLS / OPENINGS / FURNITURE / LABELS layers for CAD apps"),
     ProTool("glb", "🧊", "3D model (GLB)", "glTF 2.0 binary with positions, normals and vertex colours"),

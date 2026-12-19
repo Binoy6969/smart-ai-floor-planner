@@ -3,7 +3,7 @@
 ## App identity
 - **App name:** Smart AI Floor Planner (22 characters — fits Play/Indus 30-char title limit)
 - **Package:** com.smartaifloorplanner.app
-- **Version:** 1.5.0 (versionCode 7)
+- **Version:** 1.6.0 (versionCode 8)
 - **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
 - **Price:** Free
 - **Contains ads:** No
@@ -156,6 +156,15 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Complete Data Safety, Content Rating, Ads, Target Audience declarations.
 - [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
 - [ ] After production rollout, increment `versionCode` for every future update.
+
+## Release notes (version 1.6.0)
+Smart AI Floor Planner 1.6.0 — advanced editable service plans and a My Library for your own furniture and finishes, still 100% free with no ads or subscriptions:
+- Advanced service plans: edit points, runs and circuits (loads, diversity, cable size, breaker, pipe size, quantities, X/Y in cm) for Electrical / Plumbing / Lighting; saved in the project file
+- Dedicated ⚡ Services button in the top bar and tool dock, plus a full engineering sheet renderer (title block, schematic, symbol legend, circuit/fixture schedule, notes, connected vs diversified load)
+- Service overlay on the plan PNG and service DXF export on POINTS / RUNS / LABELS layers
+- My Library: create custom furniture with real dimensions and place it on the plan; create custom finishes and apply them per room or globally — all on-device
+- Design variations: generate several distinct editable plans from one brief and compare options
+- Honest scope: photo-to-3D, photoreal cloud renders, credits and collaboration are cloud-only features of other products and remain out of scope
 
 ## Release notes (version 1.5.0)
 Smart AI Floor Planner 1.5.0 — a full set of original Pro Tools (service plans, layer exports, DXF, GLB, blueprint, listing, animated GIF), still 100% free with no ads or subscriptions:

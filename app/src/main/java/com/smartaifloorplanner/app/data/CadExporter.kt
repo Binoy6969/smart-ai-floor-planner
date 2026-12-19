@@ -93,6 +93,32 @@ object CadExporter {
         return sb.toString()
     }
 
+    /** Exports an editable service plan as DXF: symbols as TEXT, runs as LINEs. */
+    fun buildService(plan: ServicePlanData): String {
+        val sb = StringBuilder()
+        sb.append("0\nSECTION\n2\nHEADER\n9\n\$ACADVER\n1\nAC1009\n0\nENDSEC\n")
+        sb.append("0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n3\n")
+        sb.append(layerRecord("POINTS", 1))
+        sb.append(layerRecord("RUNS", 5))
+        sb.append(layerRecord("LABELS", 7))
+        sb.append("0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n")
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+            sb.append("0\nLINE\n8\nRUNS\n10\n").append(fmt(x1)).append("\n20\n").append(fmt(y1))
+                .append("\n30\n0.0\n11\n").append(fmt(x2)).append("\n21\n").append(fmt(y2)).append("\n31\n0.0\n")
+        }
+        fun text(x: Float, y: Float, layer: String, content: String) {
+            sb.append("0\nTEXT\n8\n").append(layer).append("\n10\n").append(fmt(x)).append("\n20\n").append(fmt(y))
+                .append("\n40\n12.0\n1\n").append(escapeDxf(content)).append("\n")
+        }
+        plan.runs.forEach { line(it.x1, it.y1, it.x2, it.y2) }
+        plan.fixtures.forEach {
+            text(it.x, it.y, "POINTS", it.symbol)
+            text(it.x + 18f, it.y - 18f, "LABELS", it.label.ifBlank { it.spec })
+        }
+        sb.append("0\nENDSEC\n0\nEOF\n")
+        return sb.toString()
+    }
+
     private fun layerRecord(name: String, color: Int): String =
         "0\nLAYER\n2\n$name\n70\n0\n62\n$color\n6\nCONTINUOUS\n"
 
