@@ -389,7 +389,7 @@ object Gallery {
             }.build()
         },
 
-        GalleryDesign("garden_retreat", "Garden Retreat Villa", "Curved living room, outdoor kitchen, gazebo, pond & hip roof", "🌿", 1, 5, 108.6f) {
+        GalleryDesign("garden_retreat", "Garden Retreat Villa", "Curved living room, outdoor kitchen, gazebo, pond & hip roof", "🌿", 1, 5, 80.6f) {
             DesignBuilder("Gallery · Garden Retreat", 1).apply {
                 withRoof("hip", 0xFF546E7A.toInt(), 34f, 55f)
                 room("Living Room", 0f, 0f, 520f, 420f, style = "living", floorColor = OAK)
@@ -418,7 +418,7 @@ object Gallery {
             }.build()
         },
 
-        GalleryDesign("courtyard_haveli", "Courtyard Haveli", "Two floors around a courtyard, curved arches, shed roof & fountain", "🏛️", 2, 7, 126.4f) {
+        GalleryDesign("courtyard_haveli", "Courtyard Haveli", "Two floors around a courtyard, curved arches, shed roof & fountain", "🏛️", 2, 8, 112.6f) {
             DesignBuilder("Gallery · Courtyard Haveli", 2, floorHeight = 290f).apply {
                 withRoof("shed", 0xFFB87333.toInt(), 26f, 50f)
                 // Floor 0: U-shape around the courtyard
@@ -453,7 +453,7 @@ object Gallery {
             }.build()
         },
 
-        GalleryDesign("minimal_penthouse", "Minimal Penthouse", "Flat roof, open studio, curved glass wall & 360° views", "🌆", 1, 4, 78.3f) {
+        GalleryDesign("minimal_penthouse", "Minimal Penthouse", "Flat roof, open studio, curved glass wall & 360° views", "🌆", 1, 4, 66.6f) {
             DesignBuilder("Gallery · Minimal Penthouse", 1, floorHeight = 300f).apply {
                 withRoof("flat", 0xFF37474F.toInt(), 15f, 45f)
                 room("Open Living", 0f, 0f, 560f, 420f, style = "living", floorColor = 0xFFE6D3B3.toInt())
@@ -474,6 +474,69 @@ object Gallery {
                 dimension(0, 0f, 0f, 980f, 0f)
                 dimension(0, -26f, 0f, -26f, 420f)
                 label("F1 · Minimal penthouse · curved glass feature wall", 20f, -48f)
+            }.build()
+        },
+
+        GalleryDesign("rooftop_lounge", "Skyline Rooftop", "Open-air rooftop with pergola lounge, sunset bar, garden beds, solar panels & water tank", "🌇", 2, 5, 52.8f) {
+            DesignBuilder("Gallery · Skyline Rooftop", 2, floorHeight = 290f).apply {
+                // Floor 0: stair core below the rooftop landing
+                room("Stair Core", 0f, 420f, 240f, 260f, floor = 0, style = "corridor", floorType = "Concrete", floorColor = GREY, furnish = false, openings = false)
+                item("stairs", 120f, 550f, 0f, 0, floor = 0)
+                label("F1 · Stair core", 30f, 648f, floor = 0)
+                // Floor 1: rooftop lounge
+                room("Sky Deck", 0f, 0f, 620f, 420f, floor = 1, style = "terrace", floorType = "Wood", floorColor = 0xFFC8A27A.toInt(), furnish = false)
+                room("Sunset Bar", 620f, 0f, 340f, 240f, floor = 1, style = "dining", floorType = "Tile", floorColor = 0xFFD7CCC8.toInt(), furnish = false)
+                room("Garden Nook", 620f, 240f, 340f, 180f, floor = 1, style = "terrace", floorType = "Concrete", floorColor = SAGE, furnish = false)
+                room("Stair Landing", 0f, 420f, 240f, 260f, floor = 1, style = "corridor", floorType = "Concrete", floorColor = GREY, furnish = false)
+                item("stairs", 120f, 550f, 0f, 0, floor = 1)
+                // Decking runs across the sky deck
+                itemSized("terrace_deck", 310f, 210f, 600f, 400f, 6f, rotation = 0f, colorIndex = 0, floor = 1)
+                // Pergola lounge
+                itemSized("rooftop_pergola", 300f, 125f, 260f, 170f, 245f, rotation = 0f, colorIndex = 0, floor = 1)
+                item("outdoor_sofa", 300f, 100f, 0f, 0, floor = 1)
+                item("coffee_table", 300f, 175f, 0f, 0, floor = 1)
+                item("cushion", 250f, 100f, 0f, 0, floor = 1)
+                item("cushion", 350f, 100f, 0f, 1, floor = 1)
+                // Sun loungers and parasol
+                item("lounger", 60f, 300f, 0f, 0, floor = 1)
+                item("lounger", 145f, 300f, 0f, 1, floor = 1)
+                item("parasol", 112f, 290f, 0f, 0, floor = 1)
+                // Planters and deck lights
+                item("rooftop_garden", 100f, 388f, 0f, 0, floor = 1)
+                item("rooftop_garden", 520f, 388f, 0f, 1, floor = 1)
+                item("plant", 40f, 40f, 0f, 0, floor = 1)
+                item("plant", 580f, 40f, 0f, 1, floor = 1)
+                item("plant", 225f, 50f, 0f, 0, floor = 1)
+                item("garden_light", 40f, 200f, 0f, 0, floor = 1)
+                item("garden_light", 580f, 200f, 0f, 0, floor = 1)
+                item("skylight", 548f, 300f, 0f, 0, floor = 1)
+                // Sunset bar
+                itemSized("rooftop_bar", 790f, 55f, 280f, 65f, 105f, rotation = 0f, colorIndex = 0, floor = 1)
+                item("stool", 700f, 125f, 0f, 0, floor = 1)
+                item("stool", 790f, 125f, 0f, 1, floor = 1)
+                item("stool", 880f, 125f, 0f, 0, floor = 1)
+                item("dining_chair", 790f, 185f, 0f, 0, floor = 1)
+                item("plant", 645f, 35f, 0f, 0, floor = 1)
+                // Garden corner: green roof bed, solar array and water tank
+                item("rooftop_garden", 712f, 272f, 0f, 1, floor = 1)
+                itemSized("solar_panel", 730f, 360f, 170f, 100f, 35f, rotation = 0f, colorIndex = 0, floor = 1)
+                item("water_tank", 880f, 325f, 0f, 0, floor = 1)
+                // Rooftop parapet walls along the outer edges
+                itemSized("rooftop_parapet", 310f, 8f, 620f, 12f, 95f, rotation = 0f, colorIndex = 0, floor = 1)
+                itemSized("rooftop_parapet", 8f, 210f, 12f, 420f, 95f, rotation = 0f, colorIndex = 0, floor = 1)
+                itemSized("rooftop_parapet", 790f, 8f, 340f, 12f, 95f, rotation = 0f, colorIndex = 0, floor = 1)
+                itemSized("rooftop_parapet", 952f, 120f, 12f, 240f, 95f, rotation = 0f, colorIndex = 0, floor = 1)
+                itemSized("rooftop_parapet", 8f, 550f, 12f, 260f, 95f, rotation = 0f, colorIndex = 0, floor = 1)
+                itemSized("rooftop_parapet", 120f, 676f, 240f, 12f, 95f, rotation = 0f, colorIndex = 0, floor = 1)
+                // Labels and pinned dimensions
+                label("F2 · Skyline rooftop · pergola lounge, bar & garden", 20f, -46f, floor = 1)
+                label("Pergola lounge", 240f, 240f, floor = 1)
+                label("Sunset bar", 690f, 212f, floor = 1)
+                label("Garden + solar", 650f, 430f, floor = 1)
+                dimension(1, 0f, 0f, 620f, 0f)
+                dimension(1, 620f, 0f, 960f, 0f)
+                dimension(1, -24f, 0f, -24f, 420f)
+                dimension(1, 984f, 0f, 984f, 420f)
             }.build()
         }
     )

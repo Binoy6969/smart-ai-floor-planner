@@ -193,7 +193,7 @@ class Assistant(private val context: Context) {
             "• \"Make it pet friendly\" or \"Make it wheelchair accessible\"\n" +
             "• \"Switch to night lighting\" / \"golden hour lighting\"\n" +
             "• \"Add a sofa to the bedroom\" / \"Paint the walls blue\" / \"Make the room 5x4\"\n" +
-            "• \"Add a pooja room\" / \"Add a study room\" / \"Add a balcony\" / \"Add parking\"\n" +
+            "• \"Add a pooja room\" / \"Add a study room\" / \"Add a balcony\" / \"Add a rooftop\" / \"Add parking\"\n" +
             "• \"Add a kitchen\" or \"Add a corridor\" / \"Flip the doors outward\"\n" +
             "• \"Add a partition wall\" or \"Add a curved partition wall\" / \"Add a label Living area\" / \"Add a dimension\" / \"Add a floor\"\n" +
             "• \"Add a hip roof with 40 degree pitch\" or \"Remove the roof\"\n" +
@@ -659,7 +659,7 @@ class Assistant(private val context: Context) {
                     Regex("\\b(add|create|new|build)\\s+(?:(?:a|an|the|new)\\s+)*(pooja|puja|prayer)(?!\\s+(?:mandir|idol|statue|stand|diya|lamp|table|shelf|corner|space))\\b").containsMatchIn(t) -> "pooja"
                 Regex("\\b(study room|reading room|library room)\\b").containsMatchIn(t) ||
                     Regex("\\b(add|create|new|build)\\s+(?:(?:a|an|the|new)\\s+)*study\\b(?!\\s*(?:desk|table|chair|lamp|nook|corner))").containsMatchIn(t) -> "study"
-                Regex("\\b(add|create|new|build)\\s+(?:(?:a|an|the|new)\\s+)*(balcony|sit[- ]out)\\b").containsMatchIn(t) -> "balcony"
+                Regex("\\b(add|create|new|build)\\s+(?:(?:a|an|the|new)\\s+)*(balcony|sit[- ]out|rooftop(?: (?:lounge|terrace|deck|garden))?|roof terrace|sky deck)\\b").containsMatchIn(t) -> "balcony"
                 Regex("\\b(add|create|new|build)\\s+(?:(?:a|an|the|new)\\s+)*(parking|garage|car porch|car park)\\b").containsMatchIn(t) ||
                     Regex("\\b(add|create|new|build)\\s+.*\\b(parking|garage)\\s+(?:space|area|bay)\\b").containsMatchIn(t) -> "parking"
                 else -> null
@@ -672,7 +672,7 @@ class Assistant(private val context: Context) {
                     return AssistantReply("You already have a $label in your plan. Tell me to \"design my ${label}\" to refurnish it or pick a room in AI Studio.", project)
                 }
                 return AssistantReply(
-                    "✨ Added and furnished a new ${when (need) { "pooja" -> "Pooja Room with mandir, diyas and meditation mats"; "study" -> "Study Room with desk, chair, bookshelf and reading lamp"; "parking" -> "Parking bay with car, EV charger and planter"; else -> "Balcony with outdoor seating, planters and loungers" }}. ${AiDesigner.describeNeeds(before, after).replaceFirstChar { it.uppercase() }} — drag anything to fine-tune. Tap ↶ Undo to remove.",
+                    "✨ Added and furnished a new ${when (need) { "pooja" -> "Pooja Room with mandir, diyas and meditation mats"; "study" -> "Study Room with desk, chair, bookshelf and reading lamp"; "parking" -> "Parking bay with car, EV charger and planter"; else -> "outdoor terrace with seating, planters and loungers" }}. ${AiDesigner.describeNeeds(before, after).replaceFirstChar { it.uppercase() }} — drag anything to fine-tune. Tap ↶ Undo to remove.",
                     after
                 )
             }

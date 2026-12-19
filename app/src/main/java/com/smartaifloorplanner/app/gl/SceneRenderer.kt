@@ -529,7 +529,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
                     val c = if (i % 2 == 0) item.color else shade(item.color, 0.88f)
                     mb.box(wx, baseY, wz, radius * 0.95f, radius * 0.34f, max(0.05f, stepH * 0.5f), yaw, c)
                 }
-            } else if (item.catalogId == "gazebo" || item.catalogId == "pergola") {
+            } else if (item.catalogId == "gazebo" || item.catalogId == "pergola" || item.catalogId == "rooftop_pergola") {
                 // four posts + top slab / pitched cap built from simple boxes
                 val rad0 = Math.toRadians(item.rotation.toDouble())
                 val cosR = cos(rad0).toFloat()
@@ -580,6 +580,25 @@ class SceneRenderer : GLSurfaceView.Renderer {
                         mb.box(px, baseY + h - 0.02f, pz, w + 0.16f, 0.09f, 0.08f, item.rotation, shade(item.color, 0.84f))
                     }
                 }
+            } else if (item.catalogId == "solar_panel") {
+                // low mounting frame + dark PV panel with a silver grid cross
+                val panelH = max(0.06f, h * 0.14f)
+                mb.box(cx, baseY, cz, w, d, 0.12f, item.rotation, shade(0xFF90A4AE.toInt(), 0.92f))
+                mb.box(cx, baseY + 0.12f, cz, w * 0.94f, d * 0.9f, panelH, item.rotation, item.color)
+                mb.box(cx, baseY + 0.12f + panelH, cz, w * 0.94f, 0.03f, 0.012f, item.rotation, 0xFFCFD8DC.toInt())
+                mb.box(cx, baseY + 0.12f + panelH, cz, 0.03f, d * 0.9f, 0.012f, item.rotation, 0xFFCFD8DC.toInt())
+            } else if (item.catalogId == "water_tank") {
+                // tank body with a stepped lid and base plinth
+                val r = minOf(w, d)
+                val bodyH = h * 0.86f
+                mb.box(cx, baseY, cz, r * 0.98f, r * 0.98f, h * 0.08f, item.rotation, shade(item.color, 0.78f))
+                mb.box(cx, baseY + h * 0.08f, cz, r * 0.9f, r * 0.9f, bodyH - h * 0.08f, item.rotation, item.color)
+                mb.box(cx, baseY + bodyH, cz, r * 0.72f, r * 0.72f, h - bodyH, item.rotation, shade(item.color, 0.88f))
+            } else if (item.catalogId == "skylight") {
+                // metal curb with a raised glazed cap
+                val curbH = max(0.05f, h * 0.4f)
+                mb.box(cx, baseY, cz, w, d, curbH, item.rotation, shade(0xFF90A4AE.toInt(), 0.9f))
+                mb.box(cx, baseY + curbH, cz, w * 0.86f, d * 0.86f, max(0.04f, h - curbH), item.rotation, item.color)
             } else if (item.catalogId == "fountain") {
                 mb.box(cx, baseY, cz, w * 0.92f, d * 0.92f, h * 0.22f, item.rotation, item.color)
                 mb.box(cx, baseY + h * 0.22f, cz, w * 0.16f, d * 0.16f, h * 0.5f, item.rotation, shade(item.color, 0.86f))
@@ -650,23 +669,26 @@ class SceneRenderer : GLSurfaceView.Renderer {
                         mb.box(cx, eaveY + rise - 0.06f, z1, spanX, 0.14f, 0.12f, 0f, shade(roofColor, 0.82f))
                     }
                     RoofKind.HIP -> {
-                        val ridgeY = eaveY + minOf(spanX, spanZ) / 2f * tanP
-                        val nF = unitNormal(0f, minOf(spanX, spanZ) / 2f, spanZ / 2f)
+                        val halfMin = minOf(spanX, spanZ) / 2f
+                        val hipH = halfMin * tanP
+                        val ridgeY = eaveY + hipH
+                        val inv = 1f / kotlin.math.hypot(1.0, (hipH / halfMin).toDouble()).toFloat()
+                        val nSlope = (hipH / halfMin) * inv
                         if (spanX >= spanZ) {
                             val rh = max(0f, (spanX - spanZ) / 2f)
                             // front (+z) & back (-z) trapezoids
-                            mb.quad(x0, eaveY, z1, x1, eaveY, z1, cx + rh, ridgeY, cz, cx - rh, ridgeY, cz, 0f, nF[1], nF[2], roofColor)
-                            mb.quad(x1, eaveY, z0, x0, eaveY, z0, cx - rh, ridgeY, cz, cx + rh, ridgeY, cz, 0f, nF[1], -nF[2], shade(roofColor, 0.92f))
+                            mb.quad(x0, eaveY, z1, x1, eaveY, z1, cx + rh, ridgeY, cz, cx - rh, ridgeY, cz, 0f, inv, nSlope, roofColor)
+                            mb.quad(x1, eaveY, z0, x0, eaveY, z0, cx - rh, ridgeY, cz, cx + rh, ridgeY, cz, 0f, inv, -nSlope, shade(roofColor, 0.92f))
                             // hip ends (triangles)
-                            mb.quad(x0, eaveY, z0, x0, eaveY, z1, cx - rh, ridgeY, cz, cx - rh, ridgeY, cz, -0.85f, 0.5f, 0f, shade(roofColor, 0.96f))
-                            mb.quad(x1, eaveY, z1, x1, eaveY, z0, cx + rh, ridgeY, cz, cx + rh, ridgeY, cz, 0.85f, 0.5f, 0f, shade(roofColor, 0.88f))
+                            mb.quad(x0, eaveY, z0, x0, eaveY, z1, cx - rh, ridgeY, cz, cx - rh, ridgeY, cz, -nSlope, inv, 0f, shade(roofColor, 0.96f))
+                            mb.quad(x1, eaveY, z1, x1, eaveY, z0, cx + rh, ridgeY, cz, cx + rh, ridgeY, cz, nSlope, inv, 0f, shade(roofColor, 0.88f))
                             mb.box(cx, ridgeY - 0.04f, cz, rh * 2f + 0.1f, 0.13f, 0.1f, 0f, shade(roofColor, 0.8f))
                         } else {
                             val rh = max(0f, (spanZ - spanX) / 2f)
-                            mb.quad(x1, eaveY, z0, x1, eaveY, z1, cx, ridgeY, cz + rh, cx, ridgeY, cz - rh, nF[1], 0f, nF[2] * -1f, roofColor)
-                            mb.quad(x0, eaveY, z1, x0, eaveY, z0, cx, ridgeY, cz - rh, cx, ridgeY, cz + rh, -nF[1], 0f, -nF[2], shade(roofColor, 0.92f))
-                            mb.quad(x1, eaveY, z1, x0, eaveY, z1, cx, ridgeY, cz + rh, cx, ridgeY, cz + rh, 0f, 0.5f, 0.85f, shade(roofColor, 0.96f))
-                            mb.quad(x0, eaveY, z0, x1, eaveY, z0, cx, ridgeY, cz - rh, cx, ridgeY, cz - rh, 0f, 0.5f, -0.85f, shade(roofColor, 0.88f))
+                            mb.quad(x1, eaveY, z0, x1, eaveY, z1, cx, ridgeY, cz + rh, cx, ridgeY, cz - rh, nSlope, inv, 0f, roofColor)
+                            mb.quad(x0, eaveY, z1, x0, eaveY, z0, cx, ridgeY, cz - rh, cx, ridgeY, cz + rh, -nSlope, inv, 0f, shade(roofColor, 0.92f))
+                            mb.quad(x1, eaveY, z1, x0, eaveY, z1, cx, ridgeY, cz + rh, cx, ridgeY, cz + rh, 0f, inv, nSlope, shade(roofColor, 0.96f))
+                            mb.quad(x0, eaveY, z0, x1, eaveY, z0, cx, ridgeY, cz - rh, cx, ridgeY, cz - rh, 0f, inv, -nSlope, shade(roofColor, 0.88f))
                             mb.box(cx, ridgeY - 0.04f, cz, 0.13f, rh * 2f + 0.1f, 0.1f, 0f, shade(roofColor, 0.8f))
                         }
                     }

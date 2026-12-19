@@ -295,7 +295,7 @@ object Furnish {
             n.contains("parking") || n.contains("garage") || n.contains("car porch") -> "parking"
             n.contains("kids") || n.contains("nursery") || n.contains("baby") || n.contains("child") -> "kids"
             n.contains("dining") -> "dining"
-            n.contains("terrace") || n.contains("balcony") || n.contains("patio") || n.contains("deck") || n.contains("garden") || n.contains("pool") -> "terrace"
+            n.contains("terrace") || n.contains("balcony") || n.contains("rooftop") || n.contains("roof") || n.contains("patio") || n.contains("deck") || n.contains("sky") || n.contains("garden") || n.contains("pool") -> "terrace"
             n.contains("dressing") || n.contains("closet") || n.contains("wardrobe") -> "dressing"
             n.contains("bed") -> "bedroom"
             n.contains("living") || n.contains("lounge") || n.contains("family") -> "living"

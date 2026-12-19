@@ -101,7 +101,11 @@ object Estimate {
         "gazebo" to 180000f, "pergola" to 85000f, "outdoor_sofa" to 38000f,
         "outdoor_kitchen" to 95000f, "pathway" to 900f, "pond" to 65000f,
         "fountain" to 42000f, "garden_light" to 2200f, "wall_panel" to 8500f,
-        "shoe_cabinet" to 12000f
+        "shoe_cabinet" to 12000f, "dining_set" to 28000f,
+        // Rooftop & terrace
+        "terrace_deck" to 185000f, "rooftop_parapet" to 42000f, "rooftop_pergola" to 115000f,
+        "rooftop_garden" to 18000f, "solar_panel" to 65000f, "water_tank" to 28000f,
+        "rooftop_bar" to 48000f, "skylight" to 32000f
     )
 
     private fun categoryPrice(category: String): Float = when (category) {
@@ -118,6 +122,7 @@ object Estimate {
         "Office" -> 10000f
         "Appliances" -> 12000f
         "Outdoor" -> 9000f
+        "Rooftop" -> 14000f
         else -> 8000f
     }
 

@@ -7,11 +7,18 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +47,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -72,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,6 +90,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -224,6 +235,14 @@ fun EditorScreen(
     val catalogPrefs = remember { CatalogPrefs(context.applicationContext) }
     var catalogFavorites by remember { mutableStateOf(catalogPrefs.favorites()) }
     var catalogRecents by remember { mutableStateOf(catalogPrefs.recents()) }
+    val focusManager = LocalFocusManager.current
+
+    /** Closes the catalog and drops search-field focus so the keyboard hides cleanly. */
+    fun closeCatalog() {
+        catalogOpen = false
+        catalogDrag = null
+        focusManager.clearFocus(force = true)
+    }
 
     val assistant = remember { Assistant(context.applicationContext) }
 
@@ -408,7 +427,7 @@ fun EditorScreen(
     BackHandler {
         when {
             catalogDrag != null -> catalogDrag = null
-            catalogOpen -> catalogOpen = false
+            catalogOpen -> closeCatalog()
             pendingOpening != null -> pendingOpening = null
             mode != EditorMode.Select -> {
                 mode = EditorMode.Select
@@ -428,12 +447,11 @@ fun EditorScreen(
     val floorRooms = project.rooms.filter { it.floor == activeFloor }
 
     fun addFromCatalog(c: CatalogItem) {
-        catalogRecents = catalogPrefs.markRecent(c.id)
         if (c.isOpening) {
             pendingOpening = c
             mode = EditorMode.Select
             clearSelection()
-            catalogOpen = false
+            closeCatalog()
             is3D = false
             toast("Tap a wall on Floor ${activeFloor + 1} to place ${c.name}")
             return
@@ -456,12 +474,13 @@ fun EditorScreen(
         val made = Furnish.makeItem(c.id, r.cx + shift, r.cy + shift, 0f) ?: return
         val item = made.copy(floor = activeFloor)
         commit(p.copy(items = p.items + item))
+        catalogRecents = catalogPrefs.markRecent(c.id)
         selectedItemId = item.id
         selectedRoomId = null
         selectedOpeningId = null
         selectedPartitionId = null
         selectedLabelId = null
-        catalogOpen = false
+        closeCatalog()
         is3D = false
         mode = EditorMode.Select
         pendingOpening = null
@@ -470,15 +489,15 @@ fun EditorScreen(
 
     /** Drop a catalog item at a world (cm) point — used by drag-and-drop from the catalog panel. */
     fun addFromCatalogAt(c: CatalogItem, wx: Float, wy: Float): Boolean {
-        catalogRecents = catalogPrefs.markRecent(c.id)
         if (c.isOpening) {
             val near = project.nearestWallAnywhere(wx, wy, 170f, activeFloor) ?: return false
             val (room, wall, pos) = near
             val o = Furnish.makeOpening(room, c.id, wall, clampPos(room, wall, c.w, pos)) ?: return false
             commit(project.copy(openings = project.openings + o))
+            catalogRecents = catalogPrefs.markRecent(c.id)
             selectedOpeningId = o.id
             selectedRoomId = null; selectedItemId = null; selectedPartitionId = null; selectedLabelId = null
-            catalogOpen = false; is3D = false; mode = EditorMode.Select; pendingOpening = null
+            closeCatalog(); is3D = false; mode = EditorMode.Select; pendingOpening = null
             toast("Placed ${c.name} on the ${Exporter.wallName(wall)} wall — drag to slide")
             return true
         }
@@ -501,9 +520,10 @@ fun EditorScreen(
         val y = wy.coerceIn(target.y + halfD, target.y + target.h - halfD)
         val item = Furnish.makeItem(c.id, x, y, 0f)?.copy(floor = activeFloor) ?: return false
         commit(p.copy(items = p.items + item))
+        catalogRecents = catalogPrefs.markRecent(c.id)
         selectedItemId = item.id
         selectedRoomId = null; selectedOpeningId = null; selectedPartitionId = null; selectedLabelId = null
-        catalogOpen = false; is3D = false; mode = EditorMode.Select; pendingOpening = null
+        closeCatalog(); is3D = false; mode = EditorMode.Select; pendingOpening = null
         toast("Dropped ${c.name} on Floor ${activeFloor + 1} — drag to fine-tune")
         return true
     }
@@ -514,6 +534,7 @@ fun EditorScreen(
         val o = Furnish.makeOpening(room, c.id, wall, pos) ?: return
         if (room.floor != activeFloor) activeFloor = room.floor
         commit(project.copy(openings = project.openings + o))
+        catalogRecents = catalogPrefs.markRecent(c.id)
         selectedOpeningId = o.id
         selectedRoomId = null
         selectedItemId = null
@@ -1035,6 +1056,10 @@ fun EditorScreen(
         }
     }
 
+    LaunchedEffect(is3D) {
+        if (is3D) closeCatalog()
+    }
+
     LaunchedEffect(is3D, sceneView, autoRender) {
         if (autoRender && is3D && sceneView != null) {
             autoRender = false
@@ -1124,8 +1149,7 @@ fun EditorScreen(
                             sceneView = null
                             pendingOpening = null
                             autoRender = false
-                            catalogOpen = false
-                            catalogDrag = null
+                            closeCatalog()
                             clearSelection()
                         }
                     ) {
@@ -1871,6 +1895,13 @@ fun EditorScreen(
                             }
                             ModeButton("🛋️\nCatalog", catalogOpen, Modifier.width(62.dp)) {
                                 catalogCategory = "All"
+                                if (is3D) {
+                                    sceneView = null
+                                    is3D = false
+                                    autoRender = false
+                                    pendingOpening = null
+                                    clearSelection()
+                                }
                                 catalogOpen = true
                             }
                             ModeButton("🖼️\nGallery", galleryOpen, Modifier.width(62.dp)) {
@@ -1882,15 +1913,25 @@ fun EditorScreen(
                 }
             }
             if (catalogOpen && !is3D) {
+                // Tapping the dimmed plan behind the catalog closes it.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(1f)
+                        .background(Color.Black.copy(alpha = 0.32f))
+                        .pointerInput(Unit) { detectTapGestures { closeCatalog() } }
+                )
                 CatalogPanel(
                     unit = unit,
                     initialCategory = catalogCategory,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .zIndex(2f),
                     favorites = catalogFavorites,
                     recents = catalogRecents,
                     rootWindowOrigin = composeRootWindowOrigin,
                     onTopChanged = { y -> if (abs(y - catalogPanelTopWindow) > 1f) catalogPanelTopWindow = y },
-                    onClose = { catalogOpen = false; catalogDrag = null },
+                    onClose = { closeCatalog() },
                     onToggleFavorite = { id -> catalogFavorites = catalogPrefs.toggleFavorite(id) },
                     onPick = { addFromCatalog(it) },
                     onDragStart = { item, windowPos ->
@@ -1910,16 +1951,16 @@ fun EditorScreen(
                             val w = vp.toWorld(windowPos)
                             placed = addFromCatalogAt(item, w.x, w.y)
                         }
-                        if (!placed) {
+                        if (!placed && overPlan) {
                             if (item.isOpening) {
-                                // Not near a wall (or no viewport yet): fall back to tap-to-place.
+                                // Dropped on the plan but not near a wall: fall back to tap-to-place.
                                 pendingOpening = item
                                 mode = EditorMode.Select
                                 clearSelection()
-                                catalogOpen = false
+                                closeCatalog()
                                 is3D = false
                                 toast("Drop wasn't near a wall — tap a wall on Floor ${activeFloor + 1} to place ${item.name}")
-                            } else if (overPlan) {
+                            } else {
                                 addFromCatalog(item)
                             }
                         }
@@ -2801,8 +2842,17 @@ private fun CatalogPanel(
     onDragEnd: (CatalogItem, Offset) -> Unit,
     onDragCancel: () -> Unit
 ) {
+    val density = LocalDensity.current
+    val focusManager = LocalFocusManager.current
+    val dismissThreshold = with(density) { 88.dp.toPx() }
+    val dismissVelocity = with(density) { 720.dp.toPx() }
+    val dismissDistance = with(density) { 760.dp.toPx() }
+    var sheetOffset by remember { mutableFloatStateOf(0f) }
+    val dragState = rememberDraggableState { delta ->
+        sheetOffset = (sheetOffset + delta).coerceIn(0f, dismissDistance)
+    }
     val chipCategories = remember { listOf("All", "★ Favorites", "Recent") + Catalog.categories.filter { it != "All" } }
-    var category by remember { mutableStateOf(if (initialCategory in chipCategories) initialCategory else "All") }
+    var category by remember(initialCategory) { mutableStateOf(if (initialCategory in chipCategories) initialCategory else "All") }
     var query by remember { mutableStateOf("") }
     val filtered = remember(category, query, favorites, recents) {
         val q = query.trim().lowercase(Locale.ROOT)
@@ -2818,6 +2868,7 @@ private fun CatalogPanel(
     }
     Surface(
         modifier = modifier
+            .graphicsLayer { translationY = sheetOffset }
             .imePadding()
             .fillMaxWidth()
             .fillMaxHeight(0.60f)
@@ -2827,51 +2878,71 @@ private fun CatalogPanel(
         shadowElevation = 14.dp
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(
+            // Draggable sheet header: swipe down anywhere on the handle/title/hint to close.
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
-                contentAlignment = Alignment.Center
+                    .draggable(
+                        state = dragState,
+                        orientation = Orientation.Vertical,
+                        onDragStopped = { velocity ->
+                            if (sheetOffset > dismissThreshold || velocity > dismissVelocity) {
+                                Animatable(sheetOffset).animateTo(dismissDistance, tween(160)) { sheetOffset = value }
+                                sheetOffset = 0f
+                                onClose()
+                            } else {
+                                Animatable(sheetOffset).animateTo(0f, spring()) { sheetOffset = value }
+                            }
+                        }
+                    )
             ) {
                 Box(
-                    Modifier
-                        .width(42.dp)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.outlineVariant)
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("🛋️ Catalog", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier
+                            .width(42.dp)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🛋️ Catalog", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    Text(
+                        "${filtered.size} of ${Catalog.items.size} • all free",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TextButton(onClick = onClose) { Text("Done") }
+                }
                 Text(
-                    "${filtered.size} of ${Catalog.items.size} • all free",
+                    "⌄ Swipe down here to close  •  Tap a card to auto-place, or long-press a card and drag it onto the plan. Doors & windows snap to the nearest wall.",
+                    modifier = Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                TextButton(onClick = onClose) { Text("Done") }
             }
-            Text(
-                "Tap to auto-place, or long-press a card and drag it onto the plan to drop it exactly where you want. Doors & windows snap to the nearest wall.",
-                modifier = Modifier.padding(horizontal = 16.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                placeholder = { Text("Search items — sofa, lamp, pooja…", style = MaterialTheme.typography.bodySmall) },
+                placeholder = { Text("Search items — sofa, lamp, rooftop, solar…", style = MaterialTheme.typography.bodySmall) },
                 leadingIcon = { Text("🔍", modifier = Modifier.padding(start = 10.dp)) },
                 trailingIcon = if (query.isNotEmpty()) {
                     { TextButton(onClick = { query = "" }) { Text("✕") } }
                 } else null,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 2.dp),
@@ -3054,6 +3125,7 @@ private fun AiSheet(
         "Switch to golden hour lighting",
         "Design a 12x14 luxury bedroom",
         "Add a sofa to the living room",
+        "Add a rooftop lounge",
         "Add a window to the bedroom",
         "Add a door to the kitchen",
         "Paint the walls blue",

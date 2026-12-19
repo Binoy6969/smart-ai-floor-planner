@@ -3,7 +3,7 @@
 ## App identity
 - **App name:** Smart AI Floor Planner (22 characters — fits Play/Indus 30-char title limit)
 - **Package:** com.smartaifloorplanner.app
-- **Version:** 1.4.0 (versionCode 5)
+- **Version:** 1.4.1 (versionCode 6)
 - **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
 - **Price:** Free
 - **Contains ads:** No
@@ -19,7 +19,7 @@
 Design AI floor plans, 3D rooms, doors, windows, PDF export — 100% free.
 
 ## Full description
-Smart AI Floor Planner is a free, offline-first home and floor plan design app. Draw rooms, resize walls, place doors and windows, furnish every room from a 128-item catalog, pick from 8 procedural floor finishes, add a gabled roof and view your home in 3D, estimate project cost with a built-in BOQ, and export PDF/PNG/OBJ/CSV plans — with no ads, no subscriptions and no paywalls.
+Smart AI Floor Planner is a free, offline-first home and floor plan design app. Draw rooms, resize walls, place doors and windows, furnish every room from a 137-item catalog (including a rooftop design kit), pick from 8 procedural floor finishes, add a configurable roof and view your home in 3D, estimate project cost with a built-in BOQ, and export PDF/PNG/OBJ/CSV plans — with no ads, no subscriptions and no paywalls.
 
 **2D FLOOR PLANS**
 • Draw rooms by dragging on the plan
@@ -42,10 +42,10 @@ Smart AI Floor Planner is a free, offline-first home and floor plan design app. 
 • Every room wall, partition and opening shows dimensions on the plan
 
 **FURNITURE & STRUCTURES**
-• Large catalog of 128 items in 14 categories: seating, tables, storage, beds, kitchen, appliances, bath, kids, office, lighting, decor, outdoor, openings and structure
-• Inline catalog panel with search, Favorites and Recent filters, and real W×D×H + footprint measurements on every card
+• Large catalog of 137 items in 15 categories: seating, tables, storage, beds, kitchen, appliances, bath, kids, office, lighting, decor, outdoor, rooftop, openings and structure
+• Inline catalog panel opens over the plan — swipe down on its header, tap Done or tap the dimmed plan to close; search, Favorites and Recent filters, and real W×D×H + footprint measurements on every card
 • Long-press any catalog card and drag it onto the plan to drop furniture exactly where you want; doors and windows snap to the nearest wall
-• New original items: Pooja Mandir, Diya Stand, Meditation Mat, Pet Bed, Car, Grab Bar and EV Charger
+• Rooftop design kit: Rooftop Deck, Rooftop Parapet, Rooftop Pergola, Rooftop Garden Bed, Solar Panel Array, Water Tank, Rooftop Bar Counter, Skylight and Dining Set — plus Pooja Mandir, Diya Stand, Meditation Mat, Pet Bed, Car, Grab Bar, EV Charger, Gazebo, Pergola, Outdoor Sofa, Outdoor Kitchen, Pathway, Pond, Fountain, Garden Light, Wall Panel and Shoe Cabinet
 • Property bar and edit sheet show full width × depth × height, footprint and catalog default size with a one-tap Reset size
 • Structures include stairs, railing, ceiling beam, elevator, fireplace, arch and passageway
 • Extra kids-room, dining, dressing-room and terrace furnishing styles
@@ -156,6 +156,16 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Complete Data Safety, Content Rating, Ads, Target Audience declarations.
 - [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
 - [ ] After production rollout, increment `versionCode` for every future update.
+
+## Release notes (version 1.4.1)
+Smart AI Floor Planner 1.4.1 — rooftop design, catalog fixes and polish, still 100% free with no ads or subscriptions:
+- Rooftop design in the catalogue: new Rooftop category with Rooftop Deck, Rooftop Parapet, Rooftop Pergola, Rooftop Garden Bed, Solar Panel Array, Water Tank, Rooftop Bar Counter and Skylight (plus Dining Set) — rendered in 2D, 3D and exports
+- New gallery design: Skyline Rooftop — two levels with an open-air deck, pergola lounge, sunset bar, garden beds, solar array, water tank and parapet walls
+- Catalog panel fixes: swipe down on the header to close, tap the dimmed plan to close, keyboard focus clears cleanly on close, category selection updates when reopened, and opening Catalog leaves 3D cleanly
+- Catalog drag-and-drop: dropping a card on the plan panel no longer auto-places it; Recent only records items that were actually placed; doors/windows drag fallback kept for plan drops
+- AI assistant: "Add a rooftop lounge" / rooftop keywords in designs create a furnished Rooftop Terrace; 3 new helper shapes in 3D (solar panel, water tank, skylight)
+- Gallery card room counts and areas corrected for Garden Retreat Villa, Courtyard Haveli and Minimal Penthouse
+- Fixed unnecessary null assertions in the plan canvas and updated in-app help (dynamic counts)
 
 ## Release notes (version 1.4.0)
 Smart AI Floor Planner 1.4.0 — curved walls, PDF plan import, plan sheets and a new studio layout, still 100% free with no ads or subscriptions:

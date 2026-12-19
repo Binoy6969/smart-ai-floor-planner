@@ -1168,7 +1168,7 @@ fun HomeScreen(
                         Text(
                             "• AI Design Studio: describe a room or 1–4 BHK home, get a furnished plan in 12 styles\n" +
                                 "• AI Makeover, AI Plan Check (score + tips) and exportable AI Moodboard\n" +
-                                "• ${Catalog.items.size} original furniture & structure pieces across 14 categories\n" +
+                                "• ${Catalog.items.size} original furniture, rooftop & structure pieces across ${Catalog.categories.size - 1} categories\n" +
                                 "• 8 procedural floor finishes, custom HSV colours, attach adjoining rooms & trace-image underlay\n" +
                                 "• Unlimited 2D plans, multi-floor 3D with gabled roof, 360° tour and 5 lighting moods\n" +
                                 "• Offline cost estimate (BOQ) with PNG & PDF exports\n" +

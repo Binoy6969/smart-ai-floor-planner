@@ -178,7 +178,8 @@ object AiDesigner {
     )
     private val keepDuringMakeover = setOf(
         "stairs", "stairs_small", "stairs_spiral", "pool", "fire_pit", "column", "railing",
-        "beam", "elevator", "fireplace", "arch", "passageway"
+        "beam", "elevator", "fireplace", "arch", "passageway",
+        "terrace_deck", "rooftop_parapet", "rooftop_pergola", "solar_panel", "water_tank", "skylight"
     )
 
     // ------------------------------------------------------------------ style lookup
@@ -239,7 +240,7 @@ object AiDesigner {
             Regex("\\b(kids|kid|nursery|child|children|baby|toddler)\\b").containsMatchIn(lower) -> "kids"
             Regex("\\b(dining room|dining hall|dining area|dining)\\b").containsMatchIn(lower) && !lower.contains("kitchen") -> "dining"
             Regex("\\b(dressing|walk[- ]in closet|closet|wardrobe room)\\b").containsMatchIn(lower) -> "dressing"
-            Regex("\\b(terrace|balcony|patio|garden|deck|outdoor|poolside)\\b").containsMatchIn(lower) -> "terrace"
+            Regex("\\b(terrace|rooftop|roof terrace|sky deck|balcony|patio|garden|deck|outdoor|poolside)\\b").containsMatchIn(lower) -> "terrace"
             Regex("\\b(living|lounge|family room|drawing room|sitting room)\\b").containsMatchIn(lower) -> "living"
             Regex("\\b(bedroom|bed room|master bed|guest bed|bed)\\b").containsMatchIn(lower) -> "bedroom"
             Regex("\\b(kitchen|pantry|kitchenette)\\b").containsMatchIn(lower) -> "kitchen"
@@ -257,7 +258,11 @@ object AiDesigner {
         "kids" -> "Kids Room"
         "dining" -> "Dining Room"
         "dressing" -> "Dressing Room"
-        "terrace" -> if (lower.contains("balcony")) "Balcony" else "Terrace"
+        "terrace" -> when {
+            lower.contains("rooftop") || lower.contains("roof terrace") || lower.contains("sky deck") -> "Rooftop Terrace"
+            lower.contains("balcony") -> "Balcony"
+            else -> "Terrace"
+        }
         "living" -> "Living Room"
         "bedroom" -> "Master Bedroom"
         "kitchen" -> "Kitchen"
@@ -320,7 +325,7 @@ object AiDesigner {
         if (Regex("\\b(duplex|villa|bungalow|farmhouse|full home|entire home|whole home|complete home|full house|entire house|two[- ]storey|two[- ]story|2[- ]storey|2[- ]story|2[- ]floor)\\b").containsMatchIn(lower)) return true
         if (Regex("\\b(apartment|flat|house|home)\\b").containsMatchIn(lower) &&
             (detectRoomStyle(lower) == null ||
-                Regex("\\b(?:with|plus|and|having|including)\\s+(?:a\\s+|an\\s+)?(?:home office|office|pooja room|pooja|puja|prayer|study room|study|balcony|parking|garage|garden|terrace|pet|wheelchair)\\b").containsMatchIn(lower))
+                Regex("\\b(?:with|plus|and|having|including)\\s+(?:a\\s+|an\\s+)?(?:home office|office|pooja room|pooja|puja|prayer|study room|study|balcony|rooftop|roof terrace|parking|garage|garden|terrace|pet|wheelchair)\\b").containsMatchIn(lower))
         ) return true
         return false
     }
@@ -379,7 +384,8 @@ object AiDesigner {
         if (Regex("\\b(pooja|puja|prayer room|mandir|pooja room|puja room|meditation room)\\b").containsMatchIn(lower)) needs.add("pooja")
         if (Regex("\\b(study room|study|library|reading room|work from home|wfh|home office)\\b").containsMatchIn(lower) ||
             Regex("\\b(?:with|plus|and|having|including)\\s+(?:a\\s+|an\\s+)?office\\b").containsMatchIn(lower)) needs.add("study")
-        if (Regex("\\b(balcony|sit[- ]out|garden|patio|deck)\\b").containsMatchIn(lower)) needs.add("balcony")
+        if (Regex("\\b(balcony|sit[- ]out|rooftop|roof terrace|sky deck|garden|patio|deck)\\b").containsMatchIn(lower)) needs.add("balcony")
+        if (Regex("\\b(rooftop|roof terrace|sky deck)\\b").containsMatchIn(lower)) needs.add("rooftop")
         if (Regex("\\b(parking|garage|car porch|car park|ev charger|ev charging)\\b").containsMatchIn(lower)) needs.add("parking")
         if (Regex("\\b(pet|pets|pet[- ]friendly|dog|cat|puppy|kitten)\\b").containsMatchIn(lower)) needs.add("pet")
         if (Regex("\\b(wheelchair|accessible|accessibility|elderly|senior[- ]friendly|barrier[- ]free|handicap|old age)\\b").containsMatchIn(lower)) needs.add("accessible")
@@ -637,7 +643,9 @@ object AiDesigner {
 
         if ("pooja" in needs && !hasStyle("pooja")) addRoom("Pooja Room", 240f, 220f, "pooja")
         if ("study" in needs && !hasStyle("office")) addRoom("Study Room", 360f, 320f, "office")
-        if ("balcony" in needs && !hasStyle("terrace")) addRoom("Balcony", 360f, 240f, "terrace")
+        if (("balcony" in needs || "rooftop" in needs) && !hasStyle("terrace")) {
+            addRoom(if ("rooftop" in needs) "Rooftop Terrace" else "Balcony", 360f, 240f, "terrace")
+        }
         if ("parking" in needs && !hasStyle("parking")) addRoom("Parking", 360f, 560f, "parking")
 
         if (familySize != null && familySize > 0) {
@@ -921,7 +929,7 @@ object AiDesigner {
         val windows = openings.count { it.kind == "window" }
         val doors = openings.count { it.kind != "window" }
         val lights = items.count { it.catalogId in lightIds }
-        val plants = items.count { it.catalogId == "plant" || it.catalogId == "planter_box" || it.catalogId == "vase" }
+        val plants = items.count { it.catalogId == "plant" || it.catalogId == "planter_box" || it.catalogId == "rooftop_garden" || it.catalogId == "vase" }
         val hasHall = rooms.any { Furnish.styleForName(it.name) == "corridor" }
         val roomIdsWithItems = mutableSetOf<String>()
 

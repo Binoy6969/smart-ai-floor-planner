@@ -22,6 +22,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.smartaifloorplanner.app.data.Catalog
+import com.smartaifloorplanner.app.data.Gallery
+import com.smartaifloorplanner.app.data.ProjectStore
+
+private const val APP_VERSION = "1.4.1"
 
 private data class HelpSection(
     val emoji: String,
@@ -33,7 +38,7 @@ private fun helpSections(): List<HelpSection> = listOf(
     HelpSection(
         "🚀", "Quick start",
         listOf(
-            "1. On the home screen, type an idea in the ✨ AI Design Studio card (e.g. \"modern 2BHK apartment\" or \"Scandinavian living room\"), pick a style chip and tap ✨ Generate my design — or tap New project for a blank plan, one of the 10 one-room templates, or one of the 11 gallery designs.",
+            "1. On the home screen, type an idea in the ✨ AI Design Studio card (e.g. \"modern 2BHK apartment\" or \"Scandinavian living room\"), pick a style chip and tap ✨ Generate my design — or tap New project for a blank plan, one of the ${ProjectStore.templateKinds.size} one-room templates, or one of the ${Gallery.designs.size} gallery designs.",
             "2. In the editor, pick a tool from the bottom bar and work on the grid. Two fingers pan and zoom the plan.",
             "3. Tap anything to select it. A property bar appears at the bottom with colour, size, flip and edit options.",
             "4. Your project saves automatically after every change. Tap ← (top-left) to go back home.",
@@ -80,13 +85,13 @@ private fun helpSections(): List<HelpSection> = listOf(
         )
     ),
     HelpSection(
-        "🛋️", "Furniture catalog (128 free items)",
+        "🛋️", "Furniture catalog (${Catalog.items.size} free items)",
         listOf(
-            "• Tap 🛋️ Catalog to slide open the inline catalog over the bottom of the plan — browse all 128 items across 14 categories, all free, no locked items.",
+            "• Tap 🛋️ Catalog to slide open the inline catalog over the bottom of the plan. Swipe down on its header, tap Done or tap the dimmed plan behind it to close it. Browse all ${Catalog.items.size} items across ${Catalog.categories.size - 1} categories, all free, no locked items.",
             "• Search by name, tap a category chip, or switch between All, ★ Favorites and Recent. Tap ☆ on any card to save it as a favorite (stored on your device).",
             "• Every card shows real measurements W×D×H plus floor footprint (doors & windows show W×H and sill height) in your chosen unit — tap the 📏 unit chip to change units everywhere.",
             "• Tap a card to auto-place it in the selected room, or long-press a card and drag it onto the plan: furniture drops exactly where your finger is (clamped inside the room) and doors/windows snap to the nearest wall.",
-            "• New in v1.4.0: Gazebo, Pergola, Outdoor Sofa, Outdoor Kitchen, Pathway, Pond, Fountain, Garden Light, Wall Panel and Shoe Cabinet — joining Pooja Mandir, Diya Stand, Meditation Mat, Pet Bed, Car, Grab Bar, EV Charger, stairs, spiral stairs, columns, railing, elevator and fireplace. Tap 🪜 Stairs on the toolbar to drop a staircase straight into the current room.",
+            "• Rooftop kit (${Catalog.items.count { it.category == "Rooftop" }} items): Rooftop Deck, Rooftop Parapet, Rooftop Pergola, Rooftop Garden Bed, Solar Panel Array, Water Tank, Rooftop Bar Counter and Skylight — plus a Dining Set. Pair them with planters, outdoor sofas, a pergola and garden lights for a complete rooftop lounge; they render in 2D, 3D and exports. Tip: start from Gallery → Skyline Rooftop or say \"Add a rooftop lounge\".",
             "• Drag a selected item to move it. Drag the blue corner handles to resize; drag the orange dot to rotate (5° steps).",
             "• Property bar: − Smaller / ＋ Bigger, ✏️ Size & colour for exact width, depth, height, rotation presets, catalog size reference and ↺ Reset size, colour swatches and a 🎨 Custom HSV colour picker, ⧉ Copy, 🗑 Delete."
         )
@@ -113,8 +118,8 @@ private fun helpSections(): List<HelpSection> = listOf(
     HelpSection(
         "🖼️", "Templates, gallery & projects",
         listOf(
-            "• Home screen templates (10): Studio Apartment, Cozy Living Room, Bedroom, Home Office, Kitchen & Dining, Bathroom Retreat, Corridor & Hall, Kids Room, Dining Room, Balcony Terrace.",
-            "• Gallery designs (in ⋮ or on home): Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café, L-Shaped 2BHK, Terrace Villa (2 floors + hip roof), Yoga Studio, Boutique Hotel Suite, Startup Studio Office, Garden Retreat Villa (curved wall + gazebo + pond), Courtyard Haveli (2 floors + fountain + shed roof) and Minimal Penthouse (flat roof + curved glass wall).",
+            "• Home screen templates (${ProjectStore.templateKinds.size}): Studio Apartment, Cozy Living Room, Bedroom, Home Office, Kitchen & Dining, Bathroom Retreat, Corridor & Hall, Kids Room, Dining Room, Balcony Terrace.",
+            "• Gallery designs (${Gallery.designs.size}, in ⋮ or on home): Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café, L-Shaped 2BHK, Terrace Villa (2 floors + hip roof), Yoga Studio, Boutique Hotel Suite, Startup Studio Office, Garden Retreat Villa (curved wall + gazebo + pond), Courtyard Haveli (2 floors + fountain + shed roof), Minimal Penthouse (flat roof + curved glass wall) and Skyline Rooftop (rooftop deck, pergola lounge, sunset bar, garden beds, solar panels & water tank).",
             "• Loading a gallery design replaces the current plan — Undo ↶ immediately restores your previous plan.",
             "• Home → your project card: open, ⧉ Duplicate or 🗑 Delete (asks for confirmation). Everything is stored on your device.",
             "• 📥 Import .json on the My projects header imports a project file exported from this app (or shared with you) as a new project with a fresh ID."
@@ -243,7 +248,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Privacy & data safety dialog is in Home → ⚙️ Settings → 🔒 Privacy.",
             "• Support, comments & bug reports: dethlive@gmail.com",
             "• Privacy policy: https://binoy6969.github.io/Binoy6969/",
-            "• Smart AI Floor Planner 1.4.0 — 100% free, made for Android 7.0+."
+            "• Smart AI Floor Planner $APP_VERSION — 100% free, made for Android 7.0+."
         )
     )
 )
@@ -310,7 +315,7 @@ fun HelpSheetContent() {
             item {
                 SelectionContainer {
                     Text(
-                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner 1.4.0",
+                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner $APP_VERSION",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)

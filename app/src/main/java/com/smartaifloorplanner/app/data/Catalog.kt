@@ -48,6 +48,8 @@ object Catalog {
             listOf(0xFF3E2723.toInt(), 0xFF455A64.toInt())),
         CatalogItem("console_table", "Console Table", "Tables", "\uD83D\uDDC4\uFE0F", 110f, 35f, 80f,
             listOf(0xFF8D6E63.toInt(), 0xFFECEFF1.toInt())),
+        CatalogItem("dining_set", "Dining Set", "Tables", "\uD83C\uDF7D\uFE0F", 160f, 90f, 75f,
+            listOf(0xFF8D6E63.toInt(), 0xFFECEFF1.toInt(), 0xFF455A64.toInt())),
         // Storage
         CatalogItem("wardrobe", "Wardrobe", "Storage", "\uD83D\uDEAA", 180f, 60f, 220f,
             listOf(0xFFD7CCC8.toInt(), 0xFF8D6E63.toInt(), 0xFFECEFF1.toInt())),
@@ -307,7 +309,24 @@ object Catalog {
         CatalogItem("wall_panel", "Wall Panel", "Decor", "\uD83D\uDDBC\uFE0F", 120f, 4f, 200f,
             listOf(0xFFD7CCC8.toInt(), 0xFFA1887F.toInt(), 0xFF607D8B.toInt(), 0xFFECEFF1.toInt())),
         CatalogItem("shoe_cabinet", "Shoe Cabinet", "Storage", "\uD83D\uDC5F", 100f, 35f, 100f,
-            listOf(0xFFD7CCC8.toInt(), 0xFF8D6E63.toInt(), 0xFFECEFF1.toInt(), 0xFF607D8B.toInt()))
+            listOf(0xFFD7CCC8.toInt(), 0xFF8D6E63.toInt(), 0xFFECEFF1.toInt(), 0xFF607D8B.toInt())),
+        // Rooftop & terrace additions (original shapes/colours)
+        CatalogItem("terrace_deck", "Rooftop Deck", "Rooftop", "\uD83E\uDEB5", 400f, 300f, 8f,
+            listOf(0xFFC8A27A.toInt(), 0xFFA1887F.toInt(), 0xFFD7CCC8.toInt(), 0xFF9E9E9E.toInt())),
+        CatalogItem("rooftop_parapet", "Rooftop Parapet", "Rooftop", "\uD83E\uDDF1", 240f, 15f, 100f,
+            listOf(0xFFB0BEC5.toInt(), 0xFFD7CCC8.toInt(), 0xFF90A4AE.toInt(), 0xFFECEFF1.toInt())),
+        CatalogItem("rooftop_pergola", "Rooftop Pergola", "Rooftop", "\u26F1\uFE0F", 300f, 240f, 245f,
+            listOf(0xFFA1887F.toInt(), 0xFFECEFF1.toInt(), 0xFF546E7A.toInt(), 0xFFC8A27A.toInt())),
+        CatalogItem("rooftop_garden", "Rooftop Garden Bed", "Rooftop", "\uD83C\uDF31", 180f, 60f, 55f,
+            listOf(0xFF8D6E63.toInt(), 0xFFA5D6A7.toInt(), 0xFF90A4AE.toInt(), 0xFFD7CCC8.toInt())),
+        CatalogItem("solar_panel", "Solar Panel Array", "Rooftop", "\uD83D\uDD06", 200f, 120f, 35f,
+            listOf(0xFF1E3A5F.toInt(), 0xFF263238.toInt(), 0xFF37474F.toInt(), 0xFF0D47A1.toInt())),
+        CatalogItem("water_tank", "Water Tank", "Rooftop", "\uD83D\uDCA7", 150f, 150f, 150f,
+            listOf(0xFF90A4AE.toInt(), 0xFFECEFF1.toInt(), 0xFF37474F.toInt(), 0xFF80DEEA.toInt())),
+        CatalogItem("rooftop_bar", "Rooftop Bar Counter", "Rooftop", "\uD83C\uDF79", 220f, 70f, 105f,
+            listOf(0xFF8D6E63.toInt(), 0xFF455A64.toInt(), 0xFFD7CCC8.toInt(), 0xFFA1887F.toInt())),
+        CatalogItem("skylight", "Skylight", "Rooftop", "\uD83E\uDE9F", 120f, 120f, 14f,
+            listOf(0xFF80DEEA.toInt(), 0xFF90A4AE.toInt(), 0xFFB3E5FC.toInt(), 0xFFCFD8DC.toInt()))
     )
 
     val categories: List<String> = listOf("All") + items.map { it.category }.distinct()
@@ -372,7 +391,18 @@ object Catalog {
             "garden path" to "pathway", "stepping stone" to "pathway", "pond" to "pond", "water feature" to "pond",
             "water body" to "pond", "fountain" to "fountain", "garden light" to "garden_light", "pathway light" to "garden_light",
             "wall panel" to "wall_panel", "panelling" to "wall_panel", "paneling" to "wall_panel",
-            "shoe cabinet" to "shoe_cabinet", "footwear" to "shoe_cabinet"
+            "shoe cabinet" to "shoe_cabinet", "footwear" to "shoe_cabinet",
+            "dining set" to "dining_set", "dining suite" to "dining_set",
+            "rooftop deck" to "terrace_deck", "terrace deck" to "terrace_deck", "deck" to "terrace_deck",
+            "rooftop parapet" to "rooftop_parapet", "parapet" to "rooftop_parapet", "roof wall" to "rooftop_parapet",
+            "rooftop pergola" to "rooftop_pergola", "roof pergola" to "rooftop_pergola",
+            "rooftop garden" to "rooftop_garden", "roof garden" to "rooftop_garden", "green roof" to "rooftop_garden",
+            "rooftop planter" to "rooftop_garden", "planter bed" to "rooftop_garden",
+            "solar panel" to "solar_panel", "solar" to "solar_panel", "photovoltaic" to "solar_panel", "pv panel" to "solar_panel",
+            "water tank" to "water_tank", "overhead tank" to "water_tank", "rooftop tank" to "water_tank",
+            "rooftop bar" to "rooftop_bar", "bar counter" to "rooftop_bar", "roof bar" to "rooftop_bar",
+            "skylight" to "skylight", "roof window" to "skylight", "roof light" to "skylight",
+            "rooftop" to "terrace_deck"
         )
         syn.entries.filter { t.contains(it.key) }.maxByOrNull { it.key.length }?.let { return byId[it.value] }
         return null

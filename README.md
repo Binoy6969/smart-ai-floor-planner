@@ -4,7 +4,7 @@
 No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and every export are 100% free.
 
 - **Package:** `com.smartaifloorplanner.app`
-- **Version:** 1.4.0 (versionCode 5) · Android 7.0+ (API 24)
+- **Version:** 1.4.1 (versionCode 6) · Android 7.0+ (API 24)
 - **Tech:** Kotlin + Jetpack Compose, single module, no third-party UI or analytics libraries
 - **Download:** [Releases](../../releases) — APK + AAB
 - **Privacy policy:** https://binoy6969.github.io/Binoy6969/
@@ -15,8 +15,8 @@ No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and ever
 - **2D floor plan editor** — draw rooms, drag resize handles, snap to 5 cm, pan/zoom, undo/redo (80 steps)
 - **Doors, windows & passageways** — place on any wall, slide, resize, flip swing, switch hinge side
 - **CAD partition walls, straight or curved** — draw interior walls with 15° angle snap, bend any wall into a smooth arc with the midpoint handle or Curve slider, edit thickness/height/colour
-- **Furniture catalog** — 128 original free items across 14 categories (seating, tables, storage, beds, kitchen, appliances, bath, kids, office, lighting, decor, outdoor, openings, structure) including Gazebo, Pergola, Outdoor Sofa, Outdoor Kitchen, Pathway, Pond, Fountain, Garden Light, Wall Panel and Shoe Cabinet
-- **Inline catalog panel** — search, All / ★ Favorites / Recent filters, stored favorites, real W×D×H and footprint measurements on every card, plus long-press drag-and-drop from the catalog straight onto the plan (doors & windows snap to the nearest wall)
+- **Furniture catalog** — 137 original free items across 15 categories (seating, tables, storage, beds, kitchen, appliances, bath, kids, office, lighting, decor, outdoor, rooftop, openings, structure) including the Rooftop kit (Rooftop Deck, Rooftop Parapet, Rooftop Pergola, Rooftop Garden Bed, Solar Panel Array, Water Tank, Rooftop Bar Counter, Skylight) and Dining Set, plus Gazebo, Pergola, Outdoor Sofa, Outdoor Kitchen, Pathway, Pond, Fountain, Garden Light, Wall Panel and Shoe Cabinet
+- **Inline catalog panel** — swipe down on the header, tap Done or tap the dimmed plan to close; search, All / ★ Favorites / Recent filters, stored favorites, real W×D×H and footprint measurements on every card, plus long-press drag-and-drop from the catalog straight onto the plan (doors & windows snap to the nearest wall)
 - **Full measurement display** — item property bar, edit sheet and catalog cards show width × depth × height, footprint and catalog defaults in m / cm / ft / in, with one-tap Reset size
 - **Floor finishes & colours** — 8 procedural floor finishes (wood, herringbone, tile, marble, terrazzo, concrete, carpet, checkerboard) drawn in 2D and PNG exports, with an original HSV colour picker (hue/saturation/brightness + quick shades) for rooms, furniture, openings, partitions and labels
 - **Adjoining-room quick attach** — add a matching room on any side of a selected room with connecting doorways cut into both shared walls
@@ -27,14 +27,14 @@ No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and ever
 - **Project JSON import** — import any exported project file as a new project from the Home screen
 - **Labels & measuring** — text labels, ruler/measure tool, live dimensions on rooms, openings and walls
 - **Multi-floor plans** — add, switch, duplicate and delete floors, storey height for 3D
-- **Templates & gallery** — 10 quick-start templates and 14 ready-made designs (Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café, L-Shaped 2BHK, Terrace Villa, Yoga Studio, Boutique Hotel Suite, Startup Studio Office, Garden Retreat Villa, Courtyard Haveli, Minimal Penthouse)
+- **Templates & gallery** — 10 quick-start templates and 15 ready-made designs (Studio Loft, One-Bedroom Flat, Family Flat, Two-Storey Duplex, Modern Office Suite, Cozy Café, L-Shaped 2BHK, Terrace Villa, Yoga Studio, Boutique Hotel Suite, Startup Studio Office, Garden Retreat Villa, Courtyard Haveli, Minimal Penthouse, Skyline Rooftop)
 - **3D view & roofs** — orbit, zoom, auto-rotating tour, four-view 360° panorama strip, render PNG, and a configurable roof (gabled, hip, shed or flat) with 8 colours, 10–60° pitch and 0–150 cm overhang
 - **3D lighting moods** — Day, Golden, Night, Studio and Cozy presets switch the sky colour, sun angle, ambient light and warm/cool tint live in 3D and renders; saved per project
 - **AI Design Studio (home)** — redesigned AI-first home with a working prompt card, 12 style cards with procedural mini floor-plan previews, quick ideas, live search across styles/templates/gallery, one-tap room templates and gallery designs
 - **AI Studio (in editor)** — 12-look AI Makeover (repaint + recolour) and Refurnish (new furniture layout), live AI Plan Check with score breakdown bars (score /100, grade, tips and stats), Compare Two Looks, one-tap complete-home designs and built-in AI design engines (12 styles, studio/1–4 BHK, duplex, villa, single room with exact dimensions, lifestyle requirements and family size)
 - **AI Moodboard** — shareable 1080×1440 concept board generated on-device (palette, floor finish, mini plan, design notes, key pieces, indicative cost); save PNG, share or export PDF, no watermark
 - **Exports (all free)** — PDF of all floors, 2D plan PNGs with curved walls, dimensions and floor patterns, professional plan sheet with title block/legend/scale bar (PNG/share), 3D render PNG, 360° panorama strip, OBJ 3D model, CSV, project JSON, cost-estimate PNG/PDF, AI moodboard PNG/PDF
-- **AI assistant** — built-in offline command engine with natural-language plan editing (whole-home design with pooja room / study / balcony / parking / family-size bedrooms, makeover/restyle/redesign, plan check with score breakdown, vastu & feng shui zone guidance, style comparison, pet-friendly and wheelchair-accessible adaptations, lighting moods, roof type/colour/pitch/overhang, curved partition walls, pinned dimensions, floor finishes and cost estimates); optional user-supplied OpenAI-compatible cloud model (OpenAI, OpenRouter, Groq, Ollama, custom endpoint) with the API key encrypted via Android Keystore
+- **AI assistant** — built-in offline command engine with natural-language plan editing (whole-home design with pooja room / study / balcony / rooftop terrace / parking / family-size bedrooms, makeover/restyle/redesign, plan check with score breakdown, vastu & feng shui zone guidance, style comparison, pet-friendly and wheelchair-accessible adaptations, lighting moods, roof type/colour/pitch/overhang, curved partition walls, pinned dimensions, floor finishes and cost estimates); optional user-supplied OpenAI-compatible cloud model (OpenAI, OpenRouter, Groq, Ollama, custom endpoint) with the API key encrypted via Android Keystore
 - **In-app Help & Guide** — step-by-step manual for every tool, AI commands and cloud setup
 
 ## Privacy

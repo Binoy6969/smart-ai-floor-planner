@@ -599,7 +599,7 @@ fun PlanCanvas(
                                 curOnMoveItem(dragItemId, sx, sy)
                                 change.consume()
                             } else if (resizeItemDrag != null) {
-                                val d = resizeItemDrag!!
+                                val d = resizeItemDrag
                                 val it0 = d.item
                                 val lp = worldToItem(it0, world)
                                 val fixedX = -d.sx * it0.w / 2f
@@ -614,14 +614,14 @@ fun PlanCanvas(
                                 curOnResizeItem(it0.id, cw.x, cw.y, newW, newD)
                                 change.consume()
                             } else if (rotateItemDrag != null) {
-                                val d = rotateItemDrag!!
+                                val d = rotateItemDrag
                                 val ang = Math.toDegrees(atan2((world.y - d.item.y).toDouble(), (world.x - d.item.x).toDouble())).toFloat()
                                 var rot = d.item.rotation + (ang - d.startAngle)
                                 rot = ((round(rot / 5f) * 5f) % 360f + 360f) % 360f
                                 curOnRotateItem(d.item.id, rot)
                                 change.consume()
                             } else if (resizeOpeningDrag != null) {
-                                val d = resizeOpeningDrag!!
+                                val d = resizeOpeningDrag
                                 val o = d.opening
                                 val room = d.room
                                 val horizontal = o.wall == 0 || o.wall == 2
@@ -640,7 +640,7 @@ fun PlanCanvas(
                                 }
                                 change.consume()
                             } else if (dragOpening != null) {
-                                val d = dragOpening!!
+                                val d = dragOpening
                                 val horizontal = d.wall == 0 || d.wall == 2
                                 val raw = if (horizontal) world.x - d.room.x else world.y - d.room.y
                                 val snapped = round(raw / 5f) * 5f
@@ -661,7 +661,7 @@ fun PlanCanvas(
                                 curOnResizeRoom(resizeRoomId, newRoom)
                                 change.consume()
                             } else if (dragPartition != null) {
-                                val d = dragPartition!!
+                                val d = dragPartition
                                 val p = d.partition
                                 if (d.endpoint == 0) {
                                     val dx = round((world.x - d.startWorld.x) / 5f) * 5f
@@ -682,17 +682,17 @@ fun PlanCanvas(
                                 }
                                 change.consume()
                             } else if (dragPartitionBend != null) {
-                                val d = dragPartitionBend!!
+                                val d = dragPartitionBend
                                 curOnBendPartition(d.partition.id, round(d.partition.bulgeToward(world.x, world.y) / 5f) * 5f)
                                 change.consume()
                             } else if (dragLabel != null) {
-                                val d = dragLabel!!
+                                val d = dragLabel
                                 val dx = round((world.x - d.startWorld.x) / 5f) * 5f
                                 val dy = round((world.y - d.startWorld.y) / 5f) * 5f
                                 curOnMoveLabel(d.label.id, d.label.x + dx, d.label.y + dy)
                                 change.consume()
                             } else if (dragDimension != null) {
-                                val d = dragDimension!!
+                                val d = dragDimension
                                 val dm = d.dimension
                                 if (d.endpoint == 0) {
                                     val dx = round((world.x - d.startWorld.x) / 5f) * 5f
@@ -710,19 +710,19 @@ fun PlanCanvas(
                             } else if (roomStart != null) {
                                 roomEnd = world
                                 preview = Rect(
-                                    min(roomStart!!.x, world.x),
-                                    min(roomStart!!.y, world.y),
-                                    max(roomStart!!.x, world.x),
-                                    max(roomStart!!.y, world.y)
+                                    min(roomStart.x, world.x),
+                                    min(roomStart.y, world.y),
+                                    max(roomStart.x, world.x),
+                                    max(roomStart.y, world.y)
                                 )
                                 change.consume()
                             } else if (wallStartW != null) {
-                                val end = snapWallEnd(wallStartW!!, world)
+                                val end = snapWallEnd(wallStartW, world)
                                 wallEndW = end
                                 wallPreview = wallStartW to end
                                 change.consume()
                             } else if (labelDown != null) {
-                                if (hypot((world.x - labelDown!!.x).toDouble(), (world.y - labelDown!!.y).toDouble()) > 12.0) {
+                                if (hypot((world.x - labelDown.x).toDouble(), (world.y - labelDown.y).toDouble()) > 12.0) {
                                     labelDown = null
                                 }
                                 change.consume()
