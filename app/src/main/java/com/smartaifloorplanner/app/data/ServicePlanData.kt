@@ -118,6 +118,8 @@ data class ServicePlanData(
     val runs: List<ServiceRun> = emptyList(),
     val circuits: List<ServiceCircuit> = emptyList(),
     val notes: List<String> = emptyList(),
+    /** Signature of the room/opening layout used when this plan was generated; used to flag stale plans. */
+    val sourceHash: String = "",
     val updatedAt: Long = System.currentTimeMillis()
 ) {
     val connectedLoadW: Int get() = fixtures.sumOf { it.loadW * it.qty }
@@ -130,6 +132,7 @@ data class ServicePlanData(
         .put("runs", JSONArray().apply { runs.forEach { put(it.toJson()) } })
         .put("circuits", JSONArray().apply { circuits.forEach { put(it.toJson()) } })
         .put("notes", JSONArray().apply { notes.forEach { put(it) } })
+        .put("sourceHash", sourceHash)
         .put("updatedAt", updatedAt)
 
     companion object {
@@ -152,6 +155,7 @@ data class ServicePlanData(
                 floor = o.optInt("floor", 0),
                 name = o.optString("name", "Service plan"),
                 fixtures = fixtures, runs = runs, circuits = circuits, notes = notes,
+                sourceHash = o.optString("sourceHash", ""),
                 updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
             )
         }
@@ -163,6 +167,7 @@ fun Project.servicePlan(kind: ServiceKind, floor: Int): ServicePlanData? =
     servicePlans.firstOrNull { it.kind == kind.id && it.floor == floor }
 
 fun Project.withServicePlan(plan: ServicePlanData): Project {
-    val next = servicePlans.filterNot { it.kind == plan.kind && it.floor == plan.floor } + plan.copy(updatedAt = System.currentTimeMillis())
-    return copy(servicePlans = next)
+    val now = System.currentTimeMillis()
+    val next = servicePlans.filterNot { it.kind == plan.kind && it.floor == plan.floor } + plan.copy(updatedAt = now)
+    return copy(servicePlans = next, updatedAt = now)
 }

@@ -18,8 +18,8 @@ android {
         applicationId = "com.smartaifloorplanner.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.6.0"
+        versionCode = 9
+        versionName = "1.6.1"
     }
 
     signingConfigs {

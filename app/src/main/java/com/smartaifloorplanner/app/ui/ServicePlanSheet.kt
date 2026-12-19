@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,20 +34,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.smartaifloorplanner.app.data.LengthUnit
 import com.smartaifloorplanner.app.data.Project
-import com.smartaifloorplanner.app.data.areaM2
-import com.smartaifloorplanner.app.data.usedFloorCount
 import com.smartaifloorplanner.app.data.ServiceCircuit
 import com.smartaifloorplanner.app.data.ServiceFixture
 import com.smartaifloorplanner.app.data.ServiceKind
 import com.smartaifloorplanner.app.data.ServicePlanData
 import com.smartaifloorplanner.app.data.ServicePlans
 import com.smartaifloorplanner.app.data.ServiceRun
+import com.smartaifloorplanner.app.data.areaM2
 import com.smartaifloorplanner.app.data.formatArea
 import com.smartaifloorplanner.app.data.servicePlan
-import com.smartaifloorplanner.app.data.withServicePlan
+import com.smartaifloorplanner.app.data.usedFloorCount
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Editable service-plan sheet: generate an electrical / plumbing / lighting plan,
@@ -58,15 +60,19 @@ fun ServicePlanSheet(
     project: Project,
     unit: LengthUnit,
     activeFloor: Int,
-    onApply: (Project) -> Unit,
-    onExport: (String) -> Unit
+    onApply: (ServicePlanData) -> Unit,
+    onExport: (String) -> Unit,
+    onSelection: (ServiceKind, Int) -> Unit = { _, _ -> },
+    onMessage: (String) -> Unit = {}
 ) {
     var kind by remember { mutableStateOf(ServiceKind.ELECTRICAL) }
     var floor by remember { mutableStateOf(activeFloor) }
     var plan by remember { mutableStateOf<ServicePlanData?>(null) }
+    var status by remember { mutableStateOf("") }
 
     LaunchedEffect(kind, floor, project.id) {
         plan = project.servicePlan(kind, floor) ?: ServicePlans.buildData(project, kind, floor)
+        onSelection(kind, floor)
     }
 
     var editFixture by remember { mutableStateOf<ServiceFixture?>(null) }
@@ -76,8 +82,24 @@ fun ServicePlanSheet(
 
     fun save(next: ServicePlanData) {
         plan = next
-        onApply(project.withServicePlan(next))
+        onApply(next)
     }
+
+    fun regenerate() {
+        val fresh = ServicePlans.buildData(project, kind, floor)
+        save(fresh)
+        noteDraft = ""
+        val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+        if (fresh.fixtures.isEmpty()) {
+            status = "↻ Regenerated at $time — no rooms on Floor ${floor + 1} yet, so there is nothing to wire. Draw rooms, then regenerate."
+            onMessage("No rooms on Floor ${floor + 1} yet — add rooms, then regenerate")
+        } else {
+            status = "↻ Regenerated at $time from the current floor plan: ${fresh.fixtures.size} symbols (${fresh.fixtureCount} points), ${fresh.runs.size} runs, ${fresh.circuits.size} circuits."
+            onMessage("↻ ${kind.title} regenerated from the current floor plan")
+        }
+    }
+
+    val currentHash = ServicePlans.sourceSignature(project, floor)
 
     Column(
         modifier = Modifier
@@ -125,6 +147,25 @@ fun ServicePlanSheet(
         if (current == null) {
             Text("Preparing plan…", modifier = Modifier.padding(16.dp))
         } else {
+            val stale = current.sourceHash.isNotEmpty() && current.sourceHash != currentHash
+            if (stale) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                ) {
+                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "⚠️ Rooms or walls changed since this plan was generated — regenerate to refresh points and runs.",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                        TextButton(onClick = { regenerate() }) { Text("↻ Regenerate") }
+                    }
+                }
+            }
+
             Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("${current.emoji()} ${current.name}", fontWeight = FontWeight.Bold)
@@ -138,41 +179,69 @@ fun ServicePlanSheet(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { save(ServicePlans.buildData(project, kind, floor)) }) { Text("↻ Regenerate") }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutlinedButton(onClick = { regenerate() }) { Text("↻ Regenerate") }
                         Button(onClick = { onExport("svc_sheet") }) { Text("📄 Sheet") }
                         OutlinedButton(onClick = { onExport("svc_overlay") }) { Text("🗺 Overlay") }
                         OutlinedButton(onClick = { onExport("svc_dxf") }) { Text("📐 DXF") }
                         OutlinedButton(onClick = { onExport("svc_share") }) { Text("📤 Share") }
                     }
-                }
-            }
-
-            // ---------------- fixtures ----------------
-            SectionTitle("📍 Points & fixtures (${current.fixtures.size})")
-            current.fixtures.forEach { f ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)
-                        .clickable { editFixture = f },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(Modifier.padding(10.dp)) {
-                        Text("${f.symbol} — ${f.label.ifBlank { f.room }}", fontWeight = FontWeight.SemiBold)
-                        Text(f.spec, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (status.isNotBlank()) {
                         Text(
-                            "Qty ${f.qty} • ${f.loadW} W • circuit ${f.circuit.ifBlank { "—" }} • (${f.x.toInt()}, ${f.y.toInt()}) cm",
+                            status,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
             }
+
+            // ---------------- fixtures ----------------
+            SectionTitle("📍 Points & fixtures (${current.fixtures.size})")
+            if (current.fixtures.isEmpty()) {
+                HintText("No points yet — add one or tap Regenerate.")
+            }
+            current.fixtures.forEach { f ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)
+                        .clickable { editFixture = f },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${f.symbol} — ${f.label.ifBlank { f.room.ifBlank { "Point" } }}", fontWeight = FontWeight.SemiBold)
+                            if (f.spec.isNotBlank()) {
+                                Text(f.spec, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(
+                                "Qty ${f.qty} • ${f.loadW} W • circuit ${f.circuit.ifBlank { "—" }} • (${f.x.toInt()}, ${f.y.toInt()}) cm" +
+                                    if (f.room.isNotBlank()) " • ${f.room}" else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        TextButton(onClick = {
+                            save(current.copy(fixtures = current.fixtures.filterNot { it.id == f.id }))
+                            status = "Removed point ${f.symbol} — ${f.label.ifBlank { f.room.ifBlank { "point" } }}."
+                        }) { Text("✕", color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
             OutlinedButton(
                 onClick = {
+                    val room = project.rooms.firstOrNull { it.floor == floor }
                     editFixture = ServiceFixture(
-                        x = project.rooms.firstOrNull { it.floor == floor }?.cx ?: 100f,
-                        y = project.rooms.firstOrNull { it.floor == floor }?.cy ?: 100f,
-                        room = project.rooms.firstOrNull { it.floor == floor }?.name ?: ""
+                        x = room?.cx ?: 100f,
+                        y = room?.cy ?: 100f,
+                        room = room?.name ?: ""
                     )
                 },
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -180,40 +249,102 @@ fun ServicePlanSheet(
 
             // ---------------- runs ----------------
             SectionTitle("➖ Runs (${current.runs.size})")
+            if (current.runs.isEmpty()) {
+                HintText("No runs yet — add a supply, drain or circuit run.")
+            }
             current.runs.forEach { r ->
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)
                         .clickable { editRun = r },
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${r.kind} • ${r.size}", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        Text("${r.lengthCm.toInt()} cm", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${r.kind} • ${r.size}", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${r.lengthCm.toInt()} cm • (${r.x1.toInt()}, ${r.y1.toInt()}) → (${r.x2.toInt()}, ${r.y2.toInt()})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = {
+                            save(current.copy(runs = current.runs.filterNot { it.id == r.id }))
+                            status = "Removed ${r.kind} run."
+                        }) { Text("✕", color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
-            OutlinedButton(onClick = { editRun = ServiceRun() }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("＋ Add run") }
+            OutlinedButton(
+                onClick = {
+                    val room = project.rooms.firstOrNull { it.floor == floor }
+                    val x1 = room?.x ?: 0f
+                    val y1 = room?.y ?: 0f
+                    editRun = ServiceRun(
+                        x1 = x1, y1 = y1,
+                        x2 = room?.let { it.x + it.w } ?: 100f,
+                        y2 = room?.let { it.y + it.h } ?: 100f,
+                        kind = when (kind) {
+                            ServiceKind.PLUMBING -> "supply"
+                            else -> "circuit"
+                        },
+                        size = when (kind) {
+                            ServiceKind.PLUMBING -> "20 mm"
+                            ServiceKind.LIGHTING -> "1.5 mm²"
+                            else -> "2.5 mm²"
+                        }
+                    )
+                },
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) { Text("＋ Add run") }
 
             // ---------------- circuits ----------------
             if (kind != ServiceKind.PLUMBING) {
                 SectionTitle("🔌 Circuits (${current.circuits.size})")
+                if (current.circuits.isEmpty()) {
+                    HintText("No circuits yet — add one or tap Regenerate.")
+                }
                 current.circuits.forEach { circuit ->
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)
                             .clickable { editCircuit = circuit },
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Column(Modifier.padding(10.dp)) {
-                            Text("${circuit.name} — ${circuit.area.ifBlank { "—" }}", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "${circuit.points} pts • ${circuit.loadW} W • ${(circuit.diversity * 100).toInt()}% → ${circuit.demandW} W • ${circuit.cable} / ${circuit.breaker}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                        Row(
+                            modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${circuit.name} — ${circuit.area.ifBlank { "—" }}", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${circuit.points} pts • ${circuit.loadW} W • ${(circuit.diversity * 100).toInt()}% → ${circuit.demandW} W • ${circuit.cable} / ${circuit.breaker}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (circuit.notes.isNotBlank()) {
+                                    Text(circuit.notes, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            TextButton(onClick = {
+                                save(current.copy(circuits = current.circuits.filterNot { it.id == circuit.id }))
+                                status = "Removed circuit ${circuit.name}."
+                            }) { Text("✕", color = MaterialTheme.colorScheme.error) }
                         }
                     }
                 }
-                OutlinedButton(onClick = { editCircuit = ServiceCircuit() }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("＋ Add circuit") }
+                OutlinedButton(
+                    onClick = {
+                        val nextNo = current.circuits.size + 1
+                        editCircuit = ServiceCircuit(
+                            name = "C$nextNo",
+                            cable = if (kind == ServiceKind.LIGHTING) "1.5 mm²" else "2.5 mm²",
+                            breaker = if (kind == ServiceKind.LIGHTING) "6 A" else "16 A"
+                        )
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                ) { Text("＋ Add circuit") }
             }
 
             // ---------------- notes ----------------
@@ -221,13 +352,20 @@ fun ServicePlanSheet(
             current.notes.forEachIndexed { i, note ->
                 Row(modifier = Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("• $note", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { save(current.copy(notes = current.notes.filterIndexed { idx, _ -> idx != i })) }) { Text("✕") }
+                    TextButton(onClick = {
+                        save(current.copy(notes = current.notes.filterIndexed { idx, _ -> idx != i }))
+                    }) { Text("✕", color = MaterialTheme.colorScheme.error) }
                 }
             }
             Row(modifier = Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = noteDraft, onValueChange = { noteDraft = it }, label = { Text("Add a note") }, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(6.dp))
-                Button(onClick = { if (noteDraft.isNotBlank()) { save(current.copy(notes = current.notes + noteDraft.trim())); noteDraft = "" } }) { Text("Add") }
+                Button(onClick = {
+                    if (noteDraft.isNotBlank()) {
+                        save(current.copy(notes = current.notes + noteDraft.trim()))
+                        noteDraft = ""
+                    }
+                }) { Text("Add") }
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -240,6 +378,7 @@ fun ServicePlanSheet(
             val exists = next.fixtures.any { it.id == edited.id }
             val list = if (exists) next.fixtures.map { if (it.id == edited.id) edited else it } else next.fixtures + edited
             save(next.copy(fixtures = list))
+            status = if (exists) "Updated point ${edited.symbol}." else "Added point ${edited.symbol}."
             editFixture = null
         }
     }
@@ -249,6 +388,7 @@ fun ServicePlanSheet(
             val exists = next.runs.any { it.id == edited.id }
             val list = if (exists) next.runs.map { if (it.id == edited.id) edited else it } else next.runs + edited
             save(next.copy(runs = list))
+            status = if (exists) "Updated ${edited.kind} run." else "Added ${edited.kind} run."
             editRun = null
         }
     }
@@ -258,6 +398,7 @@ fun ServicePlanSheet(
             val exists = next.circuits.any { it.id == edited.id }
             val list = if (exists) next.circuits.map { if (it.id == edited.id) edited else it } else next.circuits + edited
             save(next.copy(circuits = list))
+            status = if (exists) "Updated circuit ${edited.name}." else "Added circuit ${edited.name}."
             editCircuit = null
         }
     }
@@ -271,6 +412,16 @@ private fun SectionTitle(text: String) {
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary
+    )
+}
+
+@Composable
+private fun HintText(text: String) {
+    Text(
+        text,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
 
@@ -315,9 +466,13 @@ private fun EditFixtureDialog(initial: ServiceFixture, onCancel: () -> Unit, onS
             TextButton(onClick = {
                 onSave(
                     initial.copy(
-                        symbol = symbol.ifBlank { "L" }, label = label.trim(), spec = spec.trim(), room = room.trim(),
-                        circuit = circuit.trim(), x = x.toFloatOrNull() ?: initial.x, y = y.toFloatOrNull() ?: initial.y,
-                        qty = qty.toIntOrNull()?.coerceAtLeast(1) ?: 1, loadW = load.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                        symbol = symbol.trim().ifBlank { initial.symbol.ifBlank { "L" } },
+                        label = label.trim(), spec = spec.trim(), room = room.trim(),
+                        circuit = circuit.trim(),
+                        x = x.toFloatOrNull()?.takeIf { it.isFinite() } ?: initial.x,
+                        y = y.toFloatOrNull()?.takeIf { it.isFinite() } ?: initial.y,
+                        qty = qty.toIntOrNull()?.coerceAtLeast(1) ?: initial.qty.coerceAtLeast(1),
+                        loadW = load.toIntOrNull()?.coerceAtLeast(0) ?: initial.loadW
                     )
                 )
             }) { Text("Save") }
@@ -355,9 +510,12 @@ private fun EditRunDialog(initial: ServiceRun, onCancel: () -> Unit, onSave: (Se
             TextButton(onClick = {
                 onSave(
                     initial.copy(
-                        kind = kind.ifBlank { "supply" }, size = size.trim(),
-                        x1 = x1.toFloatOrNull() ?: initial.x1, y1 = y1.toFloatOrNull() ?: initial.y1,
-                        x2 = x2.toFloatOrNull() ?: initial.x2, y2 = y2.toFloatOrNull() ?: initial.y2
+                        kind = kind.trim().ifBlank { initial.kind.ifBlank { "supply" } },
+                        size = size.trim(),
+                        x1 = x1.toFloatOrNull()?.takeIf { it.isFinite() } ?: initial.x1,
+                        y1 = y1.toFloatOrNull()?.takeIf { it.isFinite() } ?: initial.y1,
+                        x2 = x2.toFloatOrNull()?.takeIf { it.isFinite() } ?: initial.x2,
+                        y2 = y2.toFloatOrNull()?.takeIf { it.isFinite() } ?: initial.y2
                     )
                 )
             }) { Text("Save") }
@@ -372,7 +530,7 @@ private fun EditCircuitDialog(initial: ServiceCircuit, onCancel: () -> Unit, onS
     var area by remember { mutableStateOf(initial.area) }
     var points by remember { mutableStateOf(initial.points.toString()) }
     var load by remember { mutableStateOf(initial.loadW.toString()) }
-    var diversity by remember { mutableStateOf((initial.diversity * 100).toInt().toString()) }
+    var diversity by remember { mutableStateOf((initial.diversity * 100f).toInt().toString()) }
     var cable by remember { mutableStateOf(initial.cable) }
     var breaker by remember { mutableStateOf(initial.breaker) }
     var notes by remember { mutableStateOf(initial.notes) }
@@ -397,12 +555,14 @@ private fun EditCircuitDialog(initial: ServiceCircuit, onCancel: () -> Unit, onS
         },
         confirmButton = {
             TextButton(onClick = {
+                val div = (diversity.toFloatOrNull()?.takeIf { it.isFinite() } ?: (initial.diversity * 100f)).div(100f).coerceIn(0f, 1f)
                 onSave(
                     initial.copy(
-                        name = name.ifBlank { "C1" }, area = area.trim(),
-                        points = points.toIntOrNull()?.coerceAtLeast(0) ?: 0,
-                        loadW = load.toIntOrNull()?.coerceAtLeast(0) ?: 0,
-                        diversity = (diversity.toFloatOrNull() ?: 100f).div(100f).coerceIn(0f, 1f),
+                        name = name.trim().ifBlank { initial.name.ifBlank { "C1" } },
+                        area = area.trim(),
+                        points = points.toIntOrNull()?.coerceAtLeast(0) ?: initial.points,
+                        loadW = load.toIntOrNull()?.coerceAtLeast(0) ?: initial.loadW,
+                        diversity = div,
                         cable = cable.trim(), breaker = breaker.trim(), notes = notes.trim()
                     )
                 )

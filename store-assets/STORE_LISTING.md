@@ -3,7 +3,7 @@
 ## App identity
 - **App name:** Smart AI Floor Planner (22 characters — fits Play/Indus 30-char title limit)
 - **Package:** com.smartaifloorplanner.app
-- **Version:** 1.6.0 (versionCode 8)
+- **Version:** 1.6.1 (versionCode 9)
 - **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
 - **Price:** Free
 - **Contains ads:** No
@@ -156,6 +156,16 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Complete Data Safety, Content Rating, Ads, Target Audience declarations.
 - [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
 - [ ] After production rollout, increment `versionCode` for every future update.
+
+## Release notes (version 1.6.1)
+Smart AI Floor Planner 1.6.1 — bug-fix release, still 100% free and offline:
+- Services: Regenerate now confirms visibly (status line + toast), flags plans that are stale after room/wall changes and offers one-tap refresh
+- Service Sheet / Overlay / DXF / Share exports now follow the kind and floor selected in the sheet (previously always Electrical)
+- Service sheet actions scroll on narrow screens; added delete ✕ for points, runs and circuits; blank or invalid numbers keep the previous value
+- My Library: custom furniture now actually places on the plan and shows its emoji in 2D, 3D and exports; colour pickers close after Use colour; finishes target the exact room (by floor) or all rooms
+- Animated plan GIF turns around the true centre; partition thickness correct in layer exports; listing kitchen count fixed
+- AI assistant: "clear walls/rooms/doors" no longer wipes furniture; all-room paint/floor commands without a room name apply to every room; "Rename project TO …" works with any casing
+- Clear plan also clears stored service plans; leaving the editor flushes the latest change; design variations generate off the UI thread; export failures are reported honestly
 
 ## Release notes (version 1.6.0)
 Smart AI Floor Planner 1.6.0 — advanced editable service plans and a My Library for your own furniture and finishes, still 100% free with no ads or subscriptions:

@@ -333,12 +333,22 @@ object Catalog {
 
     private val byId = items.associateBy { it.id }
 
-    fun find(id: String): CatalogItem? = byId[id]
+    /** User-defined furniture from My Library, registered at app start so it behaves like any catalog item. */
+    private val customById = java.util.concurrent.ConcurrentHashMap<String, CatalogItem>()
+
+    fun registerCustom(list: List<CatalogItem>) {
+        customById.clear()
+        list.forEach { customById[it.id] = it }
+    }
+
+    fun find(id: String): CatalogItem? = byId[id] ?: customById[id]
 
     fun findByName(text: String): CatalogItem? {
         val t = text.lowercase().trim()
         if (t.isEmpty()) return null
         byId[t]?.let { return it }
+        customById[t]?.let { return it }
+        customById.values.firstOrNull { it.name.lowercase() == t }?.let { return it }
         items.firstOrNull { it.name.lowercase() == t }?.let { return it }
         // Prefer the longest catalog name found inside the phrase ("spiral stairs" before "stairs")
         items.filter { it.name.lowercase().length >= 3 && t.contains(it.name.lowercase()) }

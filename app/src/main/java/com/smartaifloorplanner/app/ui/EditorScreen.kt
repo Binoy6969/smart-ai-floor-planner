@@ -138,7 +138,6 @@ import com.smartaifloorplanner.app.data.PlanLayer
 import com.smartaifloorplanner.app.data.ServiceKind
 import com.smartaifloorplanner.app.data.ServicePlanRenderer
 import com.smartaifloorplanner.app.data.ServicePlans
-import com.smartaifloorplanner.app.data.ServicePlanData
 import com.smartaifloorplanner.app.data.CustomLibrary
 import com.smartaifloorplanner.app.data.CustomPiece
 import com.smartaifloorplanner.app.data.CustomFinish
@@ -253,8 +252,9 @@ fun EditorScreen(
     var variationsOpen by remember { mutableStateOf(false) }
     var customPieces by remember { mutableStateOf(CustomLibrary.pieces(context)) }
     var customFinishes by remember { mutableStateOf(CustomLibrary.finishes(context)) }
-    var libraryRoom by remember { mutableStateOf("") }
+    var libraryRoomId by remember { mutableStateOf("") }
     var variants by remember { mutableStateOf(emptyList<Pair<String, Project>>()) }
+    var variantsBusy by remember { mutableStateOf(false) }
     var viewport by remember { mutableStateOf<PlanViewport?>(null) }
     var catalogDrag by remember { mutableStateOf<CatalogDrag?>(null) }
     var catalogPanelTopWindow by remember { mutableFloatStateOf(0f) }
@@ -276,8 +276,14 @@ fun EditorScreen(
 
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
+    /** Persists the latest project synchronously before leaving so an edit made just before closing is never lost. */
+    fun closeEditor() {
+        try { store.upsert(project) } catch (_: Exception) { }
+        onClose()
+    }
+
     fun commit(p: Project, coalesce: String? = null) {
-        val stamped = if (p.updatedAt != project.updatedAt || coalesce != null) p.copy(updatedAt = System.currentTimeMillis()) else p
+        val stamped = p.copy(updatedAt = System.currentTimeMillis())
         if (coalesce == null || coalesce != lastCoalesce) {
             undoStack = (undoStack + project).takeLast(80)
             redoStack = emptyList()
@@ -461,7 +467,7 @@ fun EditorScreen(
                 mode = EditorMode.Select
                 clearSelection()
             }
-            else -> onClose()
+            else -> closeEditor()
         }
     }
 
@@ -896,6 +902,9 @@ fun EditorScreen(
         menuOpen = false
         scope.launch {
             try {
+                fun saved(path: String, ok: String) {
+                    if (path.startsWith("Could not")) toast("⚠️ $path") else toast("✅ $ok: $path")
+                }
                 when (kind) {
                     "plan_png" -> {
                         val fl = activeFloor
@@ -903,7 +912,7 @@ fun EditorScreen(
                         val path = withContext(Dispatchers.IO) {
                             Exporter.saveBitmapToPictures(context, bmp, project.name + "_F" + (fl + 1))
                         }
-                        toast("✅ Floor ${fl + 1} plan saved for free: $path")
+                        saved(path, "Floor ${fl + 1} plan saved for free")
                     }
                     "plan_png_all" -> {
                         val count = project.usedFloorCount()
@@ -914,7 +923,7 @@ fun EditorScreen(
                                 lastPath = Exporter.saveBitmapToPictures(context, bmp, project.name + "_F" + (fl + 1))
                             }
                         }
-                        toast("✅ Saved $count floor plan(s) for free: $lastPath")
+                        saved(lastPath, "Saved $count floor plan(s) for free")
                     }
                     "plan_share" -> {
                         val fl = activeFloor
@@ -930,7 +939,7 @@ fun EditorScreen(
                         val path = withContext(Dispatchers.IO) {
                             Exporter.saveBitmapToPictures(context, bmp, project.name + "_F" + (fl + 1) + "_sheet")
                         }
-                        toast("✅ Plan sheet with title block saved for free: $path")
+                        saved(path, "Plan sheet with title block saved for free")
                     }
                     "plan_sheet_share" -> {
                         val fl = activeFloor
@@ -975,7 +984,7 @@ fun EditorScreen(
                         val path = withContext(Dispatchers.IO) {
                             Exporter.saveBitmapToPictures(context, bmp, project.name + "_estimate")
                         }
-                        toast("✅ Cost estimate PNG saved for free: $path")
+                        saved(path, "Cost estimate PNG saved for free")
                     }
                     "estimate_pdf" -> {
                         val path = withContext(Dispatchers.IO) {
@@ -993,14 +1002,19 @@ fun EditorScreen(
                     }
                     "svc_plan" -> {
                         val fl = activeFloor
-                        withContext(Dispatchers.Default) {
+                        val firstFail = withContext(Dispatchers.Default) {
+                            var fail = ""
                             for (kind in ServiceKind.entries) {
                                 val data = project.servicePlan(kind, fl) ?: ServicePlans.buildData(project, kind, fl)
-                                Exporter.saveBitmapToPictures(context, ServiceSheetRenderer.sheet(project, unit, data), project.name + "_" + kind.id + "_sheet")
-                                Exporter.saveBitmapToPictures(context, ServiceSheetRenderer.overlay(project, unit, data), project.name + "_" + kind.id + "_overlay")
+                                val a = Exporter.saveBitmapToPictures(context, ServiceSheetRenderer.sheet(project, unit, data), project.name + "_" + kind.id + "_sheet")
+                                val b = Exporter.saveBitmapToPictures(context, ServiceSheetRenderer.overlay(project, unit, data), project.name + "_" + kind.id + "_overlay")
+                                if (fail.isEmpty() && a.startsWith("Could not")) fail = a
+                                if (fail.isEmpty() && b.startsWith("Could not")) fail = b
                             }
+                            fail
                         }
-                        toast("✅ Service sheets + overlays (Electrical / Plumbing / Lighting) saved for floor ${fl + 1}")
+                        if (firstFail.isNotEmpty()) toast("⚠️ $firstFail")
+                        else toast("✅ Service sheets + overlays (Electrical / Plumbing / Lighting) saved for floor ${fl + 1}")
                     }
                     "svc_sheet", "svc_overlay", "svc_dxf", "svc_share" -> {
                         val fl = serviceFloor
@@ -1009,12 +1023,12 @@ fun EditorScreen(
                             "svc_sheet" -> {
                                 val bmp = withContext(Dispatchers.Default) { ServiceSheetRenderer.sheet(project, unit, data) }
                                 val path = withContext(Dispatchers.IO) { Exporter.saveBitmapToPictures(context, bmp, project.name + "_" + serviceKind.id + "_sheet") }
-                                toast("✅ Service sheet saved: $path")
+                                saved(path, "Service sheet saved")
                             }
                             "svc_overlay" -> {
                                 val bmp = withContext(Dispatchers.Default) { ServiceSheetRenderer.overlay(project, unit, data) }
                                 val path = withContext(Dispatchers.IO) { Exporter.saveBitmapToPictures(context, bmp, project.name + "_" + serviceKind.id + "_overlay") }
-                                toast("✅ Service overlay saved: $path")
+                                saved(path, "Service overlay saved")
                             }
                             "svc_dxf" -> {
                                 val text = withContext(Dispatchers.Default) { CadExporter.buildService(data) }
@@ -1030,15 +1044,20 @@ fun EditorScreen(
                     }
                     "layers" -> {
                         val fl = activeFloor
-                        withContext(Dispatchers.Default) {
+                        val firstFail = withContext(Dispatchers.Default) {
+                            var fail = ""
                             for (layer in PlanLayer.entries) {
                                 val bmp = LayerExporter.renderLayer(project, unit, fl, layer)
-                                Exporter.saveBitmapToPictures(context, bmp, project.name + "_" + layer.name.lowercase())
+                                val r = Exporter.saveBitmapToPictures(context, bmp, project.name + "_" + layer.name.lowercase())
+                                if (fail.isEmpty() && r.startsWith("Could not")) fail = r
                             }
                             val all = LayerExporter.renderAllLayers(project, unit, fl)
-                            Exporter.saveBitmapToPictures(context, all, project.name + "_all_layers")
+                            val r = Exporter.saveBitmapToPictures(context, all, project.name + "_all_layers")
+                            if (fail.isEmpty() && r.startsWith("Could not")) fail = r
+                            fail
                         }
-                        toast("✅ Layer exports (base/walls/openings/furniture/labels + all) saved")
+                        if (firstFail.isNotEmpty()) toast("⚠️ $firstFail")
+                        else toast("✅ Layer exports (base/walls/openings/furniture/labels + all) saved")
                     }
                     "dxf" -> {
                         val fl = activeFloor
@@ -1055,19 +1074,19 @@ fun EditorScreen(
                         val fl = activeFloor
                         val bmp = withContext(Dispatchers.Default) { BlueprintSheet.render(project, unit, fl) }
                         val path = withContext(Dispatchers.IO) { Exporter.saveBitmapToPictures(context, bmp, project.name + "_blueprint") }
-                        toast("✅ Blueprint sheet saved for free: $path")
+                        saved(path, "Blueprint sheet saved for free")
                     }
                     "listing" -> {
                         val bmp = withContext(Dispatchers.Default) { ListingSheet.render(project, unit) }
                         val path = withContext(Dispatchers.IO) { Exporter.saveBitmapToPictures(context, bmp, project.name + "_listing") }
-                        toast("✅ Real-estate listing saved for free: $path")
+                        saved(path, "Real-estate listing saved for free")
                     }
                     "gif" -> {
                         val fl = activeFloor
                         val frames = withContext(Dispatchers.Default) { AnimatedGif.planFrames(project, unit, fl, 4) }
                         val bytes = withContext(Dispatchers.Default) { AnimatedGif.encode(frames, delayMs = 120) }
                         val path = withContext(Dispatchers.IO) { Exporter.saveGifToPictures(context, bytes, project.name + "_turntable") }
-                        toast("✅ Animated plan GIF saved for free: $path")
+                        saved(path, "Animated plan GIF saved for free")
                     }
                     "gif3d" -> {
                         val view = sceneView
@@ -1088,7 +1107,7 @@ fun EditorScreen(
                             } else {
                                 val bytes = withContext(Dispatchers.Default) { AnimatedGif.encode(frames, delayMs = 100, maxSize = 420) }
                                 val path = withContext(Dispatchers.IO) { Exporter.saveGifToPictures(context, bytes, project.name + "_3d_turntable") }
-                                toast("✅ 3D turntable GIF (${frames.size} frames) saved: $path")
+                                saved(path, "3D turntable GIF (${frames.size} frames) saved")
                             }
                         }
                     }
@@ -1096,7 +1115,8 @@ fun EditorScreen(
                         commit(
                             project.copy(
                                 rooms = emptyList(), items = emptyList(), openings = emptyList(),
-                                partitions = emptyList(), labels = emptyList(), dimensions = emptyList(), floorCount = 1
+                                partitions = emptyList(), labels = emptyList(), dimensions = emptyList(),
+                                servicePlans = emptyList(), floorCount = 1
                             )
                         )
                         activeFloor = 0
@@ -1126,7 +1146,7 @@ fun EditorScreen(
             } else {
                 scope.launch {
                     val path = withContext(Dispatchers.IO) { Exporter.saveBitmapToPictures(context, bmp, project.name + "_3d") }
-                    toast("✅ 3D render saved for free: $path")
+                    if (path.startsWith("Could not")) toast("⚠️ $path") else toast("✅ 3D render saved for free: $path")
                 }
             }
         }
@@ -1170,7 +1190,7 @@ fun EditorScreen(
                     val path = withContext(Dispatchers.IO) {
                         Exporter.saveBitmapToPictures(context, combined, project.name + "_360_strip")
                     }
-                    toast("✅ 360° four-view panorama saved: $path")
+                    if (path.startsWith("Could not")) toast("⚠️ $path") else toast("✅ 360° four-view panorama saved: $path")
                 }
             } catch (e: Exception) {
                 toast("⚠️ Panorama failed: ${e.message}")
@@ -1260,7 +1280,7 @@ fun EditorScreen(
                         color = Color.White.copy(alpha = 0.14f),
                         modifier = Modifier
                             .padding(start = 8.dp)
-                            .clickable { onClose() }
+                            .clickable { closeEditor() }
                     ) {
                         Text("←", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                     }
@@ -2451,11 +2471,23 @@ fun EditorScreen(
             VariationsSheet(
                 unit = unit,
                 variants = variants,
-                onGenerate = { brief -> variants = DesignVariations.generate(brief) },
+                busy = variantsBusy,
+                onGenerate = { brief ->
+                    if (!variantsBusy) {
+                        variantsBusy = true
+                        scope.launch {
+                            variants = withContext(Dispatchers.Default) { DesignVariations.generate(brief) }
+                            variantsBusy = false
+                        }
+                    }
+                },
                 onPick = { picked ->
                     variationsOpen = false
                     commit(picked)
                     activeFloor = 0
+                    clearSelection()
+                    pendingOpening = null
+                    fitTick++
                     toast("Variation loaded — Undo restores your previous plan")
                 }
             )
@@ -2472,20 +2504,25 @@ fun EditorScreen(
                 unit = unit,
                 pieces = customPieces,
                 finishes = customFinishes,
-                onSavePieces = { list -> customPieces = list; CustomLibrary.savePieces(context, list) },
+                onSavePieces = { list ->
+                    customPieces = list
+                    CustomLibrary.savePieces(context, list)
+                    CustomLibrary.syncCatalog(context)
+                },
                 onSaveFinishes = { list -> customFinishes = list; CustomLibrary.saveFinishes(context, list) },
                 onPlace = { piece ->
                     libraryOpen = false
                     addFromCatalog(piece.asCatalogItem())
                 },
-                onApplyFinish = { finish, room ->
+                onApplyFinish = { finish, roomId ->
+                    val target = project.rooms.firstOrNull { it.id == roomId }
                     commit(project.copy(rooms = project.rooms.map { r ->
-                        if (room == null || r.name == room) r.copy(floorType = finish.floorType, floorColor = finish.color) else r
+                        if (roomId == null || r.id == roomId) r.copy(floorType = finish.floorType, floorColor = finish.color) else r
                     }))
-                    toast("✅ ${finish.name} applied to ${room ?: "all rooms"} — see it in the 2D plan, 3D and exports")
+                    toast("✅ ${finish.name} applied to ${target?.let { "${it.name} (Floor ${it.floor + 1})" } ?: "all rooms"} — see it in the 2D plan, 3D and exports")
                 },
-                onRoomSelected = { libraryRoom = it },
-                selectedRoom = libraryRoom
+                onRoomSelected = { libraryRoomId = it },
+                selectedRoom = libraryRoomId
             )
         }
     }
@@ -2499,8 +2536,10 @@ fun EditorScreen(
                 project = project,
                 unit = unit,
                 activeFloor = serviceFloor,
-                onApply = { commit(it) },
-                onExport = { doExport(it) }
+                onApply = { planData -> commit(project.withServicePlan(planData)) },
+                onExport = { doExport(it) },
+                onSelection = { k, f -> serviceKind = k; serviceFloor = f },
+                onMessage = { toast(it) }
             )
         }
     }

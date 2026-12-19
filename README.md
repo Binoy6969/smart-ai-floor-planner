@@ -4,7 +4,7 @@
 No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and every export are 100% free.
 
 - **Package:** `com.smartaifloorplanner.app`
-- **Version:** 1.6.0 (versionCode 8) · Android 7.0+ (API 24)
+- **Version:** 1.6.1 (versionCode 9) · Android 7.0+ (API 24)
 - **Tech:** Kotlin + Jetpack Compose, single module, no third-party UI or analytics libraries
 - **Download:** [Releases](../../releases) — APK + AAB
 - **Privacy policy:** https://binoy6969.github.io/Binoy6969/

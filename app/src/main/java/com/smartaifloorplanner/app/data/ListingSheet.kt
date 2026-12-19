@@ -41,7 +41,7 @@ object ListingSheet {
         row("Furnished items", project.items.size.toString())
         val outdoor = project.items.count { Catalog.find(it.catalogId)?.category == "Outdoor" }
         row("Outdoor features", outdoor.toString())
-        val kitchen = project.items.count { it.name.contains("Kitchen", ignoreCase = true) }
+        val kitchen = project.items.count { Catalog.find(it.catalogId)?.category == "Kitchen" }
         row("Kitchen items", kitchen.toString())
 
         // room schedule

@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        com.smartaifloorplanner.app.data.CustomLibrary.syncCatalog(applicationContext)
         setContent {
             val context = LocalContext.current
             val store = remember { ProjectStore(context.applicationContext) }

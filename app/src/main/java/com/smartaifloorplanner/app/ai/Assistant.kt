@@ -295,12 +295,12 @@ class Assistant(private val context: Context) {
         if (t.contains("clear") || t.contains("empty the") || Regex("\\bdelete all\\b").containsMatchIn(t)) {
             return when {
                 saysAll(t) || t.contains("project") -> {
-                    AssistantReply("Cleared the whole project. Start fresh!", project.copy(rooms = emptyList(), items = emptyList(), openings = emptyList(), partitions = emptyList(), labels = emptyList(), dimensions = emptyList(), floorCount = 1))
+                    AssistantReply("Cleared the whole project. Start fresh!", project.copy(rooms = emptyList(), items = emptyList(), openings = emptyList(), partitions = emptyList(), labels = emptyList(), dimensions = emptyList(), servicePlans = emptyList(), floorCount = 1))
                 }
                 t.contains("furniture") || t.contains("items") || t.contains("item") || t.contains("empty the") -> {
                     AssistantReply("Removed all furniture from the project.", project.copy(items = emptyList()))
                 }
-                else -> AssistantReply("Removed all furniture. Say \"clear all\" to also remove rooms.", project.copy(items = emptyList()))
+                else -> AssistantReply("I can clear furniture (say \"clear furniture\") or the whole project (\"clear all\"). To remove individual rooms, walls or doors, use the editor tools — nothing was deleted.", project)
             }
         }
 
@@ -772,7 +772,7 @@ class Assistant(private val context: Context) {
             if (color != null) {
                 val all = saysAll(t)
                 val targetAll = all || t.contains("partition")
-                val room = pickRoom(project, t)
+                val room = pickRoom(project, t, fallbackFirst = false)
                 val newRooms = if (targetAll || room == null) {
                     project.rooms.map { it.copy(wallColor = color) }
                 } else {
@@ -801,7 +801,7 @@ class Assistant(private val context: Context) {
                 else -> null
             }
             if (color != null || material != null) {
-                val room = pickRoom(project, t)
+                val room = pickRoom(project, t, fallbackFirst = false)
                 val apply: (Room) -> Room = { r ->
                     val newColor = color ?: (if (material != null) Finishes.defaultColor(material) else r.floorColor)
                     r.copy(floorType = material ?: r.floorType, floorColor = newColor)
@@ -868,8 +868,8 @@ class Assistant(private val context: Context) {
         }
 
         // Rename project
-        Regex("rename (?:the )?(?:project|plan) to (.+)$").find(t)?.let { m ->
-            val newName = raw.trim().substringAfterLast(" to ", "").trim()
+        Regex("(?i)rename (?:the )?(?:project|plan) to (.+)$").find(raw.trim())?.let { m ->
+            val newName = m.groupValues[1].trim()
             if (newName.isNotEmpty()) {
                 return AssistantReply("Renamed the project to \"$newName\".", project.copy(name = newName, updatedAt = System.currentTimeMillis()))
             }
@@ -964,7 +964,7 @@ class Assistant(private val context: Context) {
         else -> "Room"
     }
 
-    private fun pickRoom(project: Project, t: String, style: String? = null): Room? {
+    private fun pickRoom(project: Project, t: String, style: String? = null, fallbackFirst: Boolean = true): Room? {
         val lower = t.lowercase(Locale.ROOT)
         project.rooms.firstOrNull { lower.contains(it.name.lowercase(Locale.ROOT)) }?.let { return it }
         val wantedStyle = style ?: detectStyle(lower)
@@ -979,7 +979,7 @@ class Assistant(private val context: Context) {
         return project.rooms.firstOrNull { r ->
             val first = r.name.lowercase(Locale.ROOT).split(" ").firstOrNull() ?: return@firstOrNull false
             first.length > 2 && lower.contains(first)
-        } ?: project.rooms.first()
+        } ?: if (fallbackFirst) project.rooms.first() else null
     }
 
     private fun findPlacedItem(project: Project, t: String): PlacedItem? {

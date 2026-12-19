@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -38,7 +40,8 @@ fun VariationsSheet(
     unit: LengthUnit,
     variants: List<Pair<String, Project>>,
     onGenerate: (String) -> Unit,
-    onPick: (Project) -> Unit
+    onPick: (Project) -> Unit,
+    busy: Boolean = false
 ) {
     var brief by remember { mutableStateOf("Modern 2BHK apartment") }
     Column(
@@ -63,30 +66,39 @@ fun VariationsSheet(
             onValueChange = { brief = it },
             label = { Text("Your brief (rooms, size, style…)") },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            singleLine = true
+            singleLine = true,
+            enabled = !busy
         )
-        Button(
-            onClick = { onGenerate(brief) },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        ) { Text("✨ Generate 4 options") }
-        variants.forEachIndexed { index, (style, project) ->
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clickable { onPick(project) },
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${index + 1}. $style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text(
-                        "${project.rooms.size} rooms • ${formatArea(project.areaM2(), unit)} • ${project.usedFloorCount()} floor(s)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text("Load", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(onClick = { onGenerate(brief) }, enabled = !busy) {
+                Text(if (busy) "Generating…" else "✨ Generate 4 options")
+            }
+            if (busy) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+        }
+        if (!busy) {
+            variants.forEachIndexed { index, (style, project) ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clickable { onPick(project) },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${index + 1}. $style", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(
+                            "${project.rooms.size} rooms • ${formatArea(project.areaM2(), unit)} • ${project.usedFloorCount()} floor(s)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text("Load", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                    }
                 }
             }
         }
-        if (variants.isEmpty()) {
+        if (variants.isEmpty() && !busy) {
             Text(
                 "No options generated yet — tap Generate.",
                 modifier = Modifier.padding(16.dp),

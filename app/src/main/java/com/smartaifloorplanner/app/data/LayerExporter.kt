@@ -195,7 +195,7 @@ object LayerExporter {
     }
 
     private fun drawPartitionPath(c: Canvas, p: Partition, frame: PlanFrame) {
-        val t = max(3f, (p.thickness * 1f).coerceIn(3f, 32f))
+        val t = max(3f, (p.thickness * frame.pxPerCm).coerceIn(3f, 32f))
         val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = p.color
             strokeWidth = t

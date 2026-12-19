@@ -1,6 +1,7 @@
 package com.smartaifloorplanner.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,11 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -35,16 +38,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.CustomFinish
-import com.smartaifloorplanner.app.data.CustomLibrary
 import com.smartaifloorplanner.app.data.CustomPiece
 import com.smartaifloorplanner.app.data.Finishes
+import com.smartaifloorplanner.app.data.LengthUnit
 import com.smartaifloorplanner.app.data.Project
 import com.smartaifloorplanner.app.data.formatDims
-import com.smartaifloorplanner.app.data.LengthUnit
+import com.smartaifloorplanner.app.data.usedFloorCount
 
 /**
  * "My Library" — original offline equivalents of Maket's bring-your-own-furniture
@@ -67,8 +70,6 @@ fun LibrarySheet(
     var tab by remember { mutableStateOf(0) }
     var editPiece by remember { mutableStateOf<CustomPiece?>(null) }
     var editFinish by remember { mutableStateOf<CustomFinish?>(null) }
-    var colorPiece by remember { mutableStateOf<CustomPiece?>(null) }
-    var colorFinish by remember { mutableStateOf<CustomFinish?>(null) }
 
     Column(
         modifier = Modifier
@@ -93,9 +94,22 @@ fun LibrarySheet(
         }
 
         if (tab == 0) {
+            if (pieces.isEmpty()) {
+                Text(
+                    "No custom furniture yet. Tap “＋ Add furniture” to define a piece with its real width, depth and height.",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             pieces.forEach { piece ->
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp), shape = RoundedCornerShape(12.dp)) {
-                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 3.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(modifier = Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(piece.emoji, fontSize = 26.sp, modifier = Modifier.padding(end = 8.dp))
                         Column(Modifier.weight(1f)) {
                             Text(piece.name, fontWeight = FontWeight.SemiBold)
@@ -105,40 +119,64 @@ fun LibrarySheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(Modifier.size(22.dp).clip(CircleShape).background(Color(piece.color)))
+                        Spacer(Modifier.size(22.dp).clip(CircleShape).background(Color(piece.color)).border(1.dp, Color(0x33000000), CircleShape))
                         TextButton(onClick = { onPlace(piece) }) { Text("Place") }
                         TextButton(onClick = { editPiece = piece }) { Text("✎") }
-                        TextButton(onClick = { onSavePieces(pieces.filterNot { it.id == piece.id }) }) { Text("✕") }
+                        TextButton(onClick = { onSavePieces(pieces.filterNot { it.id == piece.id }) }) { Text("✕", color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
-            OutlinedButton(onClick = { editPiece = CustomPiece() }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("＋ Add furniture") }
+            OutlinedButton(
+                onClick = { editPiece = CustomPiece() },
+                modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp)
+            ) { Text("＋ Add furniture") }
         } else {
             // room chips for targeted finish application
             Text("Apply to:", modifier = Modifier.padding(start = 18.dp, top = 8.dp), style = MaterialTheme.typography.labelMedium)
             LazyRow(modifier = Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item {
-                    FilterChip(selected = selectedRoom == null, onClick = { onRoomSelected("") }, label = { Text("All rooms") })
+                    FilterChip(
+                        selected = selectedRoom.isNullOrBlank(),
+                        onClick = { onRoomSelected("") },
+                        label = { Text("All rooms") }
+                    )
                 }
-                items(project.rooms.distinctBy { it.name }) { r ->
-                    FilterChip(selected = selectedRoom == r.name, onClick = { onRoomSelected(r.name) }, label = { Text(r.name) })
+                items(project.rooms, key = { it.id }) { r ->
+                    val label = if (project.usedFloorCount() > 1) "${r.name} (F${r.floor + 1})" else r.name
+                    FilterChip(selected = selectedRoom == r.id, onClick = { onRoomSelected(r.id) }, label = { Text(label) })
                 }
             }
+            if (finishes.isEmpty()) {
+                Text(
+                    "No custom finishes yet. Tap “＋ Add finish” to create paint, flooring, tile or counter finishes.",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             finishes.forEach { finish ->
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp), shape = RoundedCornerShape(12.dp)) {
-                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Spacer(Modifier.size(26.dp).clip(CircleShape).background(Color(finish.color)))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 3.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(modifier = Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.size(26.dp).clip(CircleShape).background(Color(finish.color)).border(1.dp, Color(0x33000000), CircleShape))
                         Column(Modifier.weight(1f).padding(start = 8.dp)) {
                             Text(finish.name, fontWeight = FontWeight.SemiBold)
                             Text(finish.floorType, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TextButton(onClick = { onApplyFinish(finish, selectedRoom?.takeIf { it.isNotBlank() }) }) { Text("Apply") }
                         TextButton(onClick = { editFinish = finish }) { Text("✎") }
-                        TextButton(onClick = { onSaveFinishes(finishes.filterNot { it.id == finish.id }) }) { Text("✕") }
+                        TextButton(onClick = { onSaveFinishes(finishes.filterNot { it.id == finish.id }) }) { Text("✕", color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
-            OutlinedButton(onClick = { editFinish = CustomFinish() }, modifier = Modifier.padding(horizontal = 16.dp)) { Text("＋ Add finish") }
+            OutlinedButton(
+                onClick = { editFinish = CustomFinish() },
+                modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp)
+            ) { Text("＋ Add finish") }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -150,6 +188,9 @@ fun LibrarySheet(
         var w by remember(initial.id) { mutableStateOf(initial.w.toString()) }
         var d by remember(initial.id) { mutableStateOf(initial.d.toString()) }
         var h by remember(initial.id) { mutableStateOf(initial.h.toString()) }
+        var color by remember(initial.id) { mutableStateOf(initial.color) }
+        var showColor by remember(initial.id) { mutableStateOf(false) }
+
         AlertDialog(
             onDismissRequest = { editPiece = null },
             title = { Text("Custom furniture") },
@@ -159,39 +200,62 @@ fun LibrarySheet(
                     OutlinedTextField(category, { category = it }, label = { Text("Category") }, singleLine = true)
                     OutlinedTextField(emoji, { emoji = it }, label = { Text("Emoji") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(w, { w = it }, label = { Text("Width cm") }, modifier = Modifier.weight(1f), singleLine = true)
-                        OutlinedTextField(d, { d = it }, label = { Text("Depth cm") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(
+                            w, { w = it }, label = { Text("Width cm") }, modifier = Modifier.weight(1f),
+                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
+                        OutlinedTextField(
+                            d, { d = it }, label = { Text("Depth cm") }, modifier = Modifier.weight(1f),
+                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
                     }
-                    OutlinedTextField(h, { h = it }, label = { Text("Height cm") }, singleLine = true)
-                    OutlinedButton(onClick = { colorPiece = initial }) { Text("🎨 Colour") }
+                    OutlinedTextField(
+                        h, { h = it }, label = { Text("Height cm") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { showColor = true }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Spacer(Modifier.size(26.dp).clip(CircleShape).background(Color(color)).border(1.dp, Color(0x33000000), CircleShape))
+                        Spacer(Modifier.width(8.dp))
+                        Text("🎨 Colour", color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     val item = initial.copy(
-                        name = name.ifBlank { "My piece" }, category = category.ifBlank { "Furniture" },
-                        emoji = emoji.ifBlank { "🛋️" },
-                        w = w.toFloatOrNull()?.coerceAtLeast(10f) ?: initial.w,
-                        d = d.toFloatOrNull()?.coerceAtLeast(10f) ?: initial.d,
-                        h = h.toFloatOrNull()?.coerceAtLeast(10f) ?: initial.h,
-                        color = colorPiece?.color ?: initial.color
+                        name = name.ifBlank { "My piece" }.trim(),
+                        category = category.ifBlank { "Furniture" }.trim(),
+                        emoji = emoji.ifBlank { "🛋️" }.trim(),
+                        w = w.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(10f, 2000f) ?: initial.w,
+                        d = d.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(10f, 2000f) ?: initial.d,
+                        h = h.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(10f, 500f) ?: initial.h,
+                        color = color
                     )
                     val list = if (pieces.any { it.id == item.id }) pieces.map { if (it.id == item.id) item else it } else pieces + item
                     onSavePieces(list)
                     editPiece = null
-                    colorPiece = null
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { editPiece = null; colorPiece = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { editPiece = null }) { Text("Cancel") } }
         )
-    }
-    colorPiece?.let { piece ->
-        ColorPickerDialog(piece.color, "🎨 Furniture colour", { c -> colorPiece = piece.copy(color = c); editPiece = piece.copy(color = c) }) { colorPiece = null }
+        if (showColor) {
+            ColorPickerDialog(
+                initial = color,
+                title = "🎨 Furniture colour",
+                onPick = { c -> color = c; showColor = false },
+                onDismiss = { showColor = false }
+            )
+        }
     }
 
     editFinish?.let { initial ->
         var name by remember(initial.id) { mutableStateOf(initial.name) }
         var type by remember(initial.id) { mutableStateOf(initial.floorType) }
+        var color by remember(initial.id) { mutableStateOf(initial.color) }
+        var showColor by remember(initial.id) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { editFinish = null },
             title = { Text("Custom finish") },
@@ -202,22 +266,37 @@ fun LibrarySheet(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(Finishes.floorTypes) { t -> FilterChip(selected = t == type, onClick = { type = t }, label = { Text(t) }) }
                     }
-                    OutlinedButton(onClick = { colorFinish = initial }) { Text("🎨 Colour") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { showColor = true }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Spacer(Modifier.size(26.dp).clip(CircleShape).background(Color(color)).border(1.dp, Color(0x33000000), CircleShape))
+                        Spacer(Modifier.width(8.dp))
+                        Text("🎨 Colour", color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val item = initial.copy(name = name.ifBlank { "My finish" }, floorType = type, color = colorFinish?.color ?: initial.color)
+                    val item = initial.copy(
+                        name = name.ifBlank { "My finish" }.trim(),
+                        floorType = type,
+                        color = color
+                    )
                     val list = if (finishes.any { it.id == item.id }) finishes.map { if (it.id == item.id) item else it } else finishes + item
                     onSaveFinishes(list)
                     editFinish = null
-                    colorFinish = null
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { editFinish = null; colorFinish = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { editFinish = null }) { Text("Cancel") } }
         )
-    }
-    colorFinish?.let { finish ->
-        ColorPickerDialog(finish.color, "🎨 Finish colour", { c -> colorFinish = finish.copy(color = c); editFinish = finish.copy(color = c) }) { colorFinish = null }
+        if (showColor) {
+            ColorPickerDialog(
+                initial = color,
+                title = "🎨 Finish colour",
+                onPick = { c -> color = c; showColor = false },
+                onDismiss = { showColor = false }
+            )
+        }
     }
 }

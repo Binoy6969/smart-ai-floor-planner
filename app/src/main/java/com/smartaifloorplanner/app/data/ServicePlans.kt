@@ -435,6 +435,25 @@ object ServicePlans {
     // ------------------------------------------------------------------ advanced editable data
 
     /** Builds a fully detailed, persisted plan from the deterministic engine. */
+    /**
+     * Stable signature of the rooms and openings on [floor]. When it no longer matches the
+     * signature stored in a generated plan, the plan is stale and should be regenerated.
+     */
+    fun sourceSignature(project: Project, floor: Int): String {
+        val rooms = project.rooms.filter { it.floor == floor }
+        val sb = StringBuilder()
+        rooms.forEach { r ->
+            sb.append(r.id).append(':').append(r.x.toInt()).append(',').append(r.y.toInt()).append(',')
+                .append(r.w.toInt()).append(',').append(r.h.toInt()).append(',').append(r.name).append(';')
+        }
+        val roomIds = rooms.map { it.id }.toSet()
+        project.openings.filter { it.roomId in roomIds }.forEach { o ->
+            sb.append(o.roomId).append('/').append(o.wall).append(',').append(o.pos.toInt()).append(',')
+                .append(o.width.toInt()).append(',').append(o.kind).append(';')
+        }
+        return Integer.toHexString(sb.toString().hashCode())
+    }
+
     fun buildData(project: Project, kind: ServiceKind, floor: Int, name: String? = null): ServicePlanData {
         val legacy = build(project, kind, floor)
         val fixtures = legacy.points.map { pt ->
@@ -486,6 +505,7 @@ object ServicePlans {
             runs = runs,
             circuits = circuits,
             notes = legacy.notes + extra,
+            sourceHash = sourceSignature(project, floor),
             updatedAt = System.currentTimeMillis()
         )
     }

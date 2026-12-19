@@ -37,8 +37,9 @@ object AnimatedGif {
         val c = Canvas(dest)
         c.drawColor(0xFFFFFFFF.toInt())
         val m = Matrix()
-        m.postRotate(deg, side / 2f, side / 2f)
-        m.postTranslate((side - bmp.width) / 2f, (side - bmp.height) / 2f)
+        m.setTranslate(-bmp.width / 2f, -bmp.height / 2f)
+        m.postRotate(deg)
+        m.postTranslate(side / 2f, side / 2f)
         c.drawBitmap(bmp, m, null)
         return dest
     }

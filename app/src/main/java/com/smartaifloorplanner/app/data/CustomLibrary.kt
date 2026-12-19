@@ -102,11 +102,16 @@ object CustomLibrary {
         list.forEach { arr.put(it.toJson()) }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(FINISHES, arr.toString()).apply()
     }
+
+    /** Mirror the on-device furniture into [Catalog] so custom pieces place, render and export like built-ins. */
+    fun syncCatalog(ctx: Context) {
+        Catalog.registerCustom(pieces(ctx).map { it.asCatalogItem() })
+    }
 }
 
 /** Offline equivalents of Maket's brief-to-options flow: several distinct plans from one brief. */
 object DesignVariations {
-    private val STYLES = listOf("modern", "scandinavian", "japandi", "coastal", "industrial", "traditional")
+    private val STYLES = listOf("modern", "scandinavian", "japandi", "coastal", "industrial", "midcentury")
 
     fun generate(prompt: String, count: Int = 4): List<Pair<String, Project>> {
         val brief = prompt.trim().ifBlank { "modern 2BHK apartment" }

@@ -26,7 +26,7 @@ import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.Gallery
 import com.smartaifloorplanner.app.data.ProjectStore
 
-private const val APP_VERSION = "1.6.0"
+private const val APP_VERSION = "1.6.1"
 
 private data class HelpSection(
     val emoji: String,
@@ -206,7 +206,7 @@ private fun helpSections(): List<HelpSection> = listOf(
         "🔌", "Pro Tools — service plans, layers, DXF, GLB, blueprint, listing, GIF",
         listOf(
             "• Tap ⚡ Services in the top bar (or the ⚡ tool in the dock, or ⋮ → 🛠️ Pro Tools → Service plans) to open the editable service-plan sheet. Choose Electrical / Plumbing / Lighting and a floor; plans are generated from the rooms then saved with the project.",
-            "• Edit any point (symbol, description, specification, room, circuit, quantity, watts each, X/Y in cm), any run (kind, size, endpoints) and any circuit (name, area, points, load, diversity %, cable, breaker). Add or delete entries and notes, then Regenerate to rebuild from the plan.",
+            "• Edit any point (symbol, description, specification, room, circuit, quantity, watts each, X/Y in cm), any run (kind, size, endpoints) and any circuit (name, area, points, load, diversity %, cable, breaker). Add or delete entries and notes (delete uses the ✕ on each card); tap ↻ Regenerate to rebuild from the current floor plan — a status line shows the time and counts, and a warning banner appears when rooms or walls changed since the plan was generated.",
             "• Sheet renders a title block, schematic plan, symbol legend, circuit / fixture schedule with connected load and diversified demand, and engineering notes. Overlay draws the service symbols over the floor plan; DXF exports points and runs on POINTS/RUNS/LABELS layers.",
             "• 🧩 Layer exports saves base / walls / openings / furniture / labels PNGs plus an all-layers composite.",
 
@@ -220,7 +220,7 @@ private fun helpSections(): List<HelpSection> = listOf(
     HelpSection(
         "🧰", "My Library — your furniture & finishes",
         listOf(
-            "• Open ⋮ → 🧰 My library to create custom furniture (name, category, emoji, real width/depth/height in cm, colour) and place it on the plan at true scale. It appears in 2D, 3D, renders and exports, and is stored only on this device.",
+            "• Open ⋮ → 🧰 My library to create custom furniture (name, category, emoji, real width/depth/height in cm, colour) and place it on the plan at true scale. Tap 🎨 Colour in the piece editor to pick a shade; placed pieces appear in 2D, 3D, renders and exports, and are stored only on this device.",
             "• Create custom finishes (name, floor type from Wood / Herringbone / Tile / Marble / Terrazzo / Concrete / Carpet / Checker, colour) and apply them to one room or all rooms. Finishes are procedural original patterns — no downloaded textures.",
             "• Custom pieces are reusable in every project. Unlike photo-to-3D services, pieces are defined by real dimensions you type in — no uploads, no credits and no account."
         )
