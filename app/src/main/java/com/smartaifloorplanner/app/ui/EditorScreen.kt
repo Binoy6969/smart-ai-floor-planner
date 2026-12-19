@@ -900,6 +900,15 @@ fun EditorScreen(
 
     fun doExport(kind: String) {
         menuOpen = false
+        if (kind == "svc_editor") {
+            proToolsOpen = false
+            serviceFloor = activeFloor
+            serviceOpen = true
+            return
+        }
+        proToolsOpen = false
+        estimateOpen = false
+        serviceOpen = false
         scope.launch {
             try {
                 fun saved(path: String, ok: String) {
@@ -2515,14 +2524,19 @@ fun EditorScreen(
                     addFromCatalog(piece.asCatalogItem())
                 },
                 onApplyFinish = { finish, roomId ->
-                    val target = project.rooms.firstOrNull { it.id == roomId }
-                    commit(project.copy(rooms = project.rooms.map { r ->
-                        if (roomId == null || r.id == roomId) r.copy(floorType = finish.floorType, floorColor = finish.color) else r
-                    }))
-                    toast("✅ ${finish.name} applied to ${target?.let { "${it.name} (Floor ${it.floor + 1})" } ?: "all rooms"} — see it in the 2D plan, 3D and exports")
+                    val target = roomId?.let { id -> project.rooms.firstOrNull { it.id == id } }
+                    if (roomId != null && target == null) {
+                        libraryRoomId = ""
+                        toast("⚠️ That room no longer exists — choose a room again")
+                    } else {
+                        commit(project.copy(rooms = project.rooms.map { r ->
+                            if (target == null || r.id == target.id) r.copy(floorType = finish.floorType, floorColor = finish.color) else r
+                        }))
+                        toast("✅ ${finish.name} applied to ${target?.let { "${it.name} (Floor ${it.floor + 1})" } ?: "all rooms"} — see it in the 2D plan, 3D and exports")
+                    }
                 },
                 onRoomSelected = { libraryRoomId = it },
-                selectedRoom = libraryRoomId
+                selectedRoom = project.rooms.firstOrNull { it.id == libraryRoomId }?.id ?: ""
             )
         }
     }

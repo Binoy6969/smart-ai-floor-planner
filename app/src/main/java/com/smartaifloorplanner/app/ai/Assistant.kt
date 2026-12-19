@@ -224,7 +224,8 @@ class Assistant(private val context: Context) {
         }
 
         // Roof for 3D: on/off, type (gabled/hip/shed/flat), colour, pitch & overhang
-        if (Regex("\\broof\\b|\\brooftop\\b").containsMatchIn(t)) {
+        // Only the word "roof" — "rooftop" belongs to the rooftop lounge/terrace add-room command below
+        if (Regex("\\broof\\b").containsMatchIn(t)) {
             val off = Regex("\\b(off|remove|delete|hide|disable|without|no|stop)\\b").containsMatchIn(t)
             val on = Regex("\\b(on|add|enable|show|put|create|build|with|give|turn on|need|want)\\b").containsMatchIn(t)
             val typeHit = RoofStyles.types.firstOrNull { Regex("\\b${it.id}\\b").containsMatchIn(t) || t.contains(it.label.lowercase()) }
@@ -770,6 +771,9 @@ class Assistant(private val context: Context) {
         if (t.contains("wall")) {
             val color = colorNameArgb(t)
             if (color != null) {
+                if (project.rooms.isEmpty()) {
+                    return AssistantReply("Add rooms first, then I can paint walls.", project)
+                }
                 val all = saysAll(t)
                 val targetAll = all || t.contains("partition")
                 val room = pickRoom(project, t, fallbackFirst = false)
@@ -801,6 +805,9 @@ class Assistant(private val context: Context) {
                 else -> null
             }
             if (color != null || material != null) {
+                if (project.rooms.isEmpty()) {
+                    return AssistantReply("Add rooms first, then I can update floors.", project)
+                }
                 val room = pickRoom(project, t, fallbackFirst = false)
                 val apply: (Room) -> Room = { r ->
                     val newColor = color ?: (if (material != null) Finishes.defaultColor(material) else r.floorColor)

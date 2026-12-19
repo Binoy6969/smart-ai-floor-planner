@@ -3,7 +3,7 @@
 ## App identity
 - **App name:** Smart AI Floor Planner (22 characters — fits Play/Indus 30-char title limit)
 - **Package:** com.smartaifloorplanner.app
-- **Version:** 1.6.1 (versionCode 9)
+- **Version:** 1.6.2 (versionCode 10)
 - **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
 - **Price:** Free
 - **Contains ads:** No
@@ -156,6 +156,18 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Complete Data Safety, Content Rating, Ads, Target Audience declarations.
 - [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
 - [ ] After production rollout, increment `versionCode` for every future update.
+
+## Release notes (version 1.6.2)
+Smart AI Floor Planner 1.6.2 — service-plan editing made obvious and reliable; still 100% free and offline:
+- Services sheet: removed the static "Editable" label that looked like a button; every point, run and circuit now has an explicit ✎ Edit button (tapping the card still works too) and a clear instruction line
+- Edit dialogs scroll on small screens / with the keyboard open so all fields (Qty, Load, breaker, notes…) stay reachable
+- ⋮ → Pro Tools → Service plan editor now opens the editable sheet directly; new 📑 All service sheets (batch) saves Sheet + Overlay PNGs for Electrical, Plumbing and Lighting on the current floor in one tap
+- Exporting from Pro Tools, Service Plans or Cost Estimate closes the sheet so the saved/share result is visible immediately
+- Status labels ("On-device", "Offline", "All free") restyled as plain captions so they don't look tappable
+- Assistant: "Add a rooftop lounge" (and rooftop terrace/deck/garden) now adds and furnishes an outdoor terrace instead of toggling the 3D roof; "roof" commands still control the 3D roof; wall/floor paint on an empty project now asks you to add rooms first instead of reporting a no-op
+- My Library: if the targeted room was deleted, the finish applies to all rooms (or asks you to pick a room) instead of silently doing nothing; AI Studio clears a deleted room selection safely
+- Full static wiring audit of editor, sheets, dialogs, exports, Home, My Library, AI Studio, Help and Assistant commands — no remaining dead buttons
+- Includes all 1.6.1 fixes (Regenerate feedback/stale warning, exports follow selected kind/floor, My Library placement/colour picker, GIF rotation, assistant fixes)
 
 ## Release notes (version 1.6.1)
 Smart AI Floor Planner 1.6.1 — bug-fix release, still 100% free and offline:

@@ -110,13 +110,19 @@ fun ServicePlanSheet(
     ) {
         Row(modifier = Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("🛠️ Service Plans", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("Editable", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text("Edits saved", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
         Text(
-            "${project.name} • ${formatArea(project.areaM2(floor), unit)} — engineering data is editable and saved with the project.",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            "${project.name} • ${formatArea(project.areaM2(floor), unit)}",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            "✎ Tap any point, run or circuit below — or its ✎ Edit button — to change the engineering data. Changes save to the project automatically.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
         )
 
         Row(
@@ -228,6 +234,7 @@ fun ServicePlanSheet(
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
+                        TextButton(onClick = { editFixture = f }) { Text("✎ Edit") }
                         TextButton(onClick = {
                             save(current.copy(fixtures = current.fixtures.filterNot { it.id == f.id }))
                             status = "Removed point ${f.symbol} — ${f.label.ifBlank { f.room.ifBlank { "point" } }}."
@@ -270,6 +277,7 @@ fun ServicePlanSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        TextButton(onClick = { editRun = r }) { Text("✎ Edit") }
                         TextButton(onClick = {
                             save(current.copy(runs = current.runs.filterNot { it.id == r.id }))
                             status = "Removed ${r.kind} run."
@@ -327,6 +335,7 @@ fun ServicePlanSheet(
                                     Text(circuit.notes, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
+                            TextButton(onClick = { editCircuit = circuit }) { Text("✎ Edit") }
                             TextButton(onClick = {
                                 save(current.copy(circuits = current.circuits.filterNot { it.id == circuit.id }))
                                 status = "Removed circuit ${circuit.name}."
@@ -446,7 +455,10 @@ private fun EditFixtureDialog(initial: ServiceFixture, onCancel: () -> Unit, onS
         onDismissRequest = onCancel,
         title = { Text("Edit point") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 OutlinedTextField(symbol, { symbol = it }, label = { Text("Symbol (L, S, WC…)") }, singleLine = true)
                 OutlinedTextField(label, { label = it }, label = { Text("Description") }, singleLine = true)
                 OutlinedTextField(spec, { spec = it }, label = { Text("Specification") }, singleLine = true)
@@ -493,7 +505,10 @@ private fun EditRunDialog(initial: ServiceRun, onCancel: () -> Unit, onSave: (Se
         onDismissRequest = onCancel,
         title = { Text("Edit run") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 OutlinedTextField(kind, { kind = it }, label = { Text("Kind (supply / drain / circuit / hot)") }, singleLine = true)
                 OutlinedTextField(size, { size = it }, label = { Text("Size (2.5 mm² / 20 mm …)") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -538,7 +553,10 @@ private fun EditCircuitDialog(initial: ServiceCircuit, onCancel: () -> Unit, onS
         onDismissRequest = onCancel,
         title = { Text("Edit circuit") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 OutlinedTextField(name, { name = it }, label = { Text("Circuit name") }, singleLine = true)
                 OutlinedTextField(area, { area = it }, label = { Text("Area / rooms") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

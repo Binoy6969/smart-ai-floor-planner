@@ -36,7 +36,8 @@ private data class ProTool(
 )
 
 private val PRO_TOOLS = listOf(
-    ProTool("svc_plan", "🔌", "Service plans", "Editable Electrical, Plumbing & Lighting plans: sheet + overlay with symbols, circuits, legend and engineering notes — edit via ⚡ Services"),
+    ProTool("svc_editor", "🔌", "Service plan editor", "Open the editable Electrical / Plumbing / Lighting plan: tap ✎ Edit on any point, run or circuit, then export Sheet, Overlay, DXF or Share"),
+    ProTool("svc_plan", "📑", "All service sheets (batch)", "Saves Sheet + Overlay PNGs for Electrical, Plumbing and Lighting on this floor in one tap"),
     ProTool("layers", "🧩", "Layer exports", "Base, walls, openings, furniture and labels as separate PNGs, plus a composite"),
     ProTool("dxf", "📐", "CAD export (DXF)", "ASCII DXF with WALLS / OPENINGS / FURNITURE / LABELS layers for CAD apps"),
     ProTool("glb", "🧊", "3D model (GLB)", "glTF 2.0 binary with positions, normals and vertex colours"),
@@ -69,7 +70,7 @@ fun ProToolsSheet(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("🛠️ Pro Tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("All free", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text("All free", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
         Text(
             "${project.name} • Floor ${activeFloor + 1} • ${formatArea(project.areaM2(activeFloor), unit)} — every tool is offline, original and free; files go to Pictures/Smart AI Floor Planner or the share sheet.",

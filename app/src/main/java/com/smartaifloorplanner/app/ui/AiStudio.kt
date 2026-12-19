@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,7 +93,9 @@ fun AiStudioTab(
     var exporting by remember { mutableStateOf(false) }
     var otherId by remember { mutableStateOf(if (AiDesigner.styles.first().id == "japandi") "industrial" else "japandi") }
 
-    if (project.rooms.none { it.id == roomId }) roomId = null
+    LaunchedEffect(project.rooms, roomId) {
+        if (roomId != null && project.rooms.none { it.id == roomId }) roomId = null
+    }
     val style = AiDesigner.style(styleId) ?: AiDesigner.styles.first()
     val otherStyle = AiDesigner.style(otherId)?.takeIf { it.id != style.id }
         ?: AiDesigner.styles.firstOrNull { it.id != style.id } ?: style
