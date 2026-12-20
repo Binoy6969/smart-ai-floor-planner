@@ -3,7 +3,7 @@
 ## App identity
 - **App name:** Chettriz Smart AI Floor Planner (31 characters — one over Play/Indus' 30-char title limit; use "Chettriz Smart AI Planner" (25) as the store title if the console enforces the limit)
 - **Package:** com.smartaifloorplanner.app (unchanged so existing installs update in place)
-- **Version:** 1.7.0 (versionCode 11)
+- **Version:** 1.7.1 (versionCode 12)
 - **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
 - **Price:** Free
 - **Contains ads:** No
@@ -156,6 +156,14 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Complete Data Safety, Content Rating, Ads, Target Audience declarations.
 - [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
 - [ ] After production rollout, increment `versionCode` for every future update.
+
+## Release notes (version 1.7.1)
+Chettriz Smart AI Floor Planner 1.7.1 — open-sourced under the MIT License:
+- Added the MIT License (`LICENSE` in the repository): free to use, copy, modify, merge, publish, distribute, sublicense and sell, with copyright and permission notice included
+- Added the full MIT license text inside the app (Help & Guide → ⚖️ Open-source license) and in the Help footer so the notice ships with every APK
+- README, privacy policy pages and repo metadata now state the MIT License instead of all rights reserved
+- No functional changes; includes all 1.7.0 rebranding and 1.6.2 fixes
+- Package remains `com.smartaifloorplanner.app` (updates in place); still 100% free, offline-first, no ads or accounts
 
 ## Release notes (version 1.7.0)
 Chettriz Smart AI Floor Planner 1.7.0 — new name, same free offline app:

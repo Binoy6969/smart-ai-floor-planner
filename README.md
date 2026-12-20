@@ -4,7 +4,7 @@
 No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and every export are 100% free.
 
 - **Package:** `com.smartaifloorplanner.app`
-- **Version:** 1.7.0 (versionCode 11) · Android 7.0+ (API 24)
+- **Version:** 1.7.1 (versionCode 12) · Android 7.0+ (API 24)
 - **Tech:** Kotlin + Jetpack Compose, single module, no third-party UI or analytics libraries
 - **Download:** [Releases](../../releases) — APK + AAB
 - **Privacy policy:** https://binoy6969.github.io/Binoy6969/
@@ -73,6 +73,12 @@ Signing keys are **not** included in this repository. Never commit a keystore or
 
 The `store-assets/` folder contains the store listing text, 9 real screenshots (`screenshots/store/` 1080×1920, `screenshots/real/` full height), app icon, feature graphic and privacy policy copy.
 
-## License / copyright
+## License
 
-© 2026 Chettriz Smart AI Floor Planner. All rights reserved. Original code and assets.
+This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for the full text.
+
+Copyright (c) 2026 Binoy6969 (Chettriz Smart AI Floor Planner).
+
+You are free to use, copy, modify, merge, publish, distribute, sublicense and sell copies of the software, provided the copyright notice and permission notice are included. The software is provided "as is", without warranty of any kind.
+
+Original code and assets; third-party libraries (AndroidX, Kotlin, Compose) remain under their own licenses.

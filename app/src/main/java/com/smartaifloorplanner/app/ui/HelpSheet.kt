@@ -26,7 +26,7 @@ import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.Gallery
 import com.smartaifloorplanner.app.data.ProjectStore
 
-private const val APP_VERSION = "1.7.0"
+private const val APP_VERSION = "1.7.1"
 
 private data class HelpSection(
     val emoji: String,
@@ -273,6 +273,16 @@ private fun helpSections(): List<HelpSection> = listOf(
         )
     ),
     HelpSection(
+        "⚖️", "Open-source license (MIT)",
+        listOf(
+            "MIT License — Copyright (c) 2026 Binoy6969",
+            "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:",
+            "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.",
+            "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
+            "Full text: https://github.com/Binoy6969/smart-ai-floor-planner/blob/main/LICENSE"
+        )
+    ),
+    HelpSection(
         "🔒", "Privacy, support & about",
         listOf(
             "• No account, no login, no ads, no analytics, no tracking. Projects and settings stay on your device.",
@@ -280,6 +290,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Privacy & data safety dialog is in Home → ⚙️ Settings → 🔒 Privacy.",
             "• Support, comments & bug reports: dethlive@gmail.com",
             "• Privacy policy: https://binoy6969.github.io/Binoy6969/",
+            "• License: MIT open-source — free to use, modify and share with attribution.",
             "• Chettriz Smart AI Floor Planner $APP_VERSION — 100% free, made for Android 7.0+."
         )
     )
@@ -347,7 +358,7 @@ fun HelpSheetContent() {
             item {
                 SelectionContainer {
                     Text(
-                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nChettriz Smart AI Floor Planner $APP_VERSION",
+                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nLicense: MIT — Copyright (c) 2026 Binoy6969\nChettriz Smart AI Floor Planner $APP_VERSION",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
