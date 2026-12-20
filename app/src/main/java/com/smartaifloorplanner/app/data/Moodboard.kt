@@ -80,7 +80,7 @@ object Moodboard {
         c.drawCircle(760f, 10f, 130f, deco2)
 
         val white = 0xFFFFFFFF.toInt()
-        c.drawText("AI CONCEPT BOARD  •  SMART AI FLOOR PLANNER", 64f, 86f, paint(white, 24f, true).apply { alpha = 220; letterSpacing = 0.08f })
+        c.drawText("AI CONCEPT BOARD  •  CHETTRIZ SMART AI FLOOR PLANNER", 64f, 86f, paint(white, 24f, true).apply { alpha = 220; letterSpacing = 0.08f })
         c.drawText(fit("${preset.emoji}  ${preset.name}", paint(white, 90f, true), 940f), 64f, 200f, paint(white, 90f, true))
         c.drawText(fit(preset.tagline, paint(white, 33f), 940f), 64f, 258f, paint(white, 33f).apply { alpha = 235 })
 
@@ -186,7 +186,7 @@ object Moodboard {
         // ---- footer
         val footLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE3DCD1.toInt(); strokeWidth = 2f }
         c.drawLine(64f, 1392f, 1016f, 1392f, footLine)
-        val footer = "Smart AI Floor Planner  •  100% free  •  original on-device AI concept board"
+        val footer = "Chettriz Smart AI Floor Planner  •  100% free  •  original on-device AI concept board"
         c.drawText(fit(footer, paint(sectionColor, 21f), 952f), 64f, 1424f, paint(sectionColor, 21f))
         return bmp
     }

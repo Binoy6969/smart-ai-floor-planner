@@ -293,7 +293,7 @@ object Estimate {
         c.drawText(money(total), (w - 64).toFloat(), y + 70f, totalPaint)
         y += 126f
         c.drawText("Rates are average Indian market estimates for planning only — not a quotation.", 48f, y + 20f, note)
-        c.drawText("Generated offline by Smart AI Floor Planner • support: dethlive@gmail.com", 48f, y + 48f, note)
+        c.drawText("Generated offline by Chettriz Smart AI Floor Planner • support: dethlive@gmail.com", 48f, y + 48f, note)
         return bmp
     }
 }

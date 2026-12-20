@@ -1,9 +1,9 @@
-# Privacy Policy — Smart AI Floor Planner
+# Privacy Policy — Chettriz Smart AI Floor Planner
 
 **Package:** com.smartaifloorplanner.app  
 **Last updated:** 18 December 2026
 
-Smart AI Floor Planner ("the App", "we", "us") respects your privacy. The App is offline-first, with no account, no advertising and no developer-operated analytics.
+Chettriz Smart AI Floor Planner ("the App", "we", "us") respects your privacy. The App is offline-first, with no account, no advertising and no developer-operated analytics.
 
 ## 1. Information stored on your device
 - Floor plans, rooms, furniture, walls, doors, windows, labels, floors and project names are stored locally in app-private storage.
@@ -19,7 +19,7 @@ Smart AI Floor Planner ("the App", "we", "us") respects your privacy. The App is
 
 ## 3. Exports and sharing
 - PDF, PNG, OBJ, CSV, JSON files are created only on export/share action.
-- Android 10+: saved under Downloads or Pictures in a "Smart AI Floor Planner" folder via MediaStore.
+- Android 10+: saved under Downloads or Pictures in a "Chettriz Smart AI Floor Planner" folder via MediaStore.
 - Older Android: app-specific external storage.
 - Sharing uses Android's system share sheet.
 

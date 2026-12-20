@@ -26,7 +26,7 @@ import com.smartaifloorplanner.app.data.Catalog
 import com.smartaifloorplanner.app.data.Gallery
 import com.smartaifloorplanner.app.data.ProjectStore
 
-private const val APP_VERSION = "1.6.2"
+private const val APP_VERSION = "1.7.0"
 
 private data class HelpSection(
     val emoji: String,
@@ -160,7 +160,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• ⚖️ Compare Two Looks: put the selected style head-to-head with any other style (palette, walls, floor, tagline) and apply either one to all rooms or the chosen room in a tap.",
             "• 💡 3D Lighting Moods: Day, Golden, Night, Studio and Cozy — change sky colour, sun angle, ambient light and tint in 3D and saved renders. Also available from the 3D view's mood bar and ⋮ → Project settings. Your lighting mood is kept when an AI design replaces the plan.",
             "• ✨ One-tap AI Designs: complete homes and rooms such as Modern 2BHK, Scandinavian 1BHK, Luxury 3BHK, Japandi studio, Terrace villa, Duplex, 3BHK with pooja room & study and Pet-friendly 2BHK for a family of 4.",
-            "• 🖼️ AI Moodboard: exports a 1080×1440 concept board in the selected makeover style with colour palette, floor finish, mini floor plan, design notes, key pieces and indicative cost — Save PNG (Pictures/Smart AI Floor Planner), Share or export PDF (Downloads). No watermark.",
+            "• 🖼️ AI Moodboard: exports a 1080×1440 concept board in the selected makeover style with colour palette, floor finish, mini floor plan, design notes, key pieces and indicative cost — Save PNG (Pictures/Chettriz Smart AI Floor Planner), Share or export PDF (Downloads). No watermark.",
             "• Home screen ✨ AI Design Studio card: type any prompt, pick a style chip or tap a quick idea to generate a plan instantly; search finds styles, templates and gallery designs."
         )
     ),
@@ -198,7 +198,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Open ⋮ → 💰 Cost estimate (BOQ) for an instant offline bill of quantities.",
             "• It lists visible, editable rows grouped by floors & finishes, wall painting, partitions, doors & windows, and furniture/fittings — with quantities, unit rates and amounts.",
             "• Indicative Indian market rates are built in (flooring by finish per m², wall paint ₹320/m², partition walls ₹380/m², per-opening and per-item prices, with category fallbacks).",
-            "• Save PNG to Pictures/Smart AI Floor Planner, Save PDF (multi-page) to Downloads/Smart AI Floor Planner, or Share PNG to any app — free, no watermark.",
+            "• Save PNG to Pictures/Chettriz Smart AI Floor Planner, Save PDF (multi-page) to Downloads/Chettriz Smart AI Floor Planner, or Share PNG to any app — free, no watermark.",
             "• The estimate is a planning aid, not a quotation. Actual prices vary by city, brand and finish. Ask the AI \"Estimate my project cost\" for a quick summary."
         )
     ),
@@ -215,7 +215,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• 📐 Export CAD (DXF) writes an original ASCII DXF (R12) with WALLS / OPENINGS / FURNITURE / LABELS layers (rooms, partitions, openings, furniture footprints, labels, dimensions).",
             "• 🧊 Export 3D model (GLB) writes an original glTF 2.0 binary (.glb) reusing the 3D scene mesh with positions, normals and vertex colours.",
             "• 📄 Blueprint sheet and 🏠 Real-estate listing save blueprint-style and listing-style renders (PNG).",
-            "• 🎞 Animated plan GIF (turntable) rotates the floor plan into a looping animated GIF; 🎥 3D turntable GIF captures the 3D view from 12 angles (open 3D first). Both save to Pictures/Smart AI Floor Planner.",
+            "• 🎞 Animated plan GIF (turntable) rotates the floor plan into a looping animated GIF; 🎥 3D turntable GIF captures the 3D view from 12 angles (open 3D first). Both save to Pictures/Chettriz Smart AI Floor Planner.",
             "• All Pro Tools are free, offline and original — no accounts, ads, paywalls or cloud services."
         )
     ),
@@ -250,12 +250,12 @@ private fun helpSections(): List<HelpSection> = listOf(
         "📤", "Exports — every format is free",
         listOf(
             "Open ⋮ → Save PDF / Images / Data exports:",
-            "• Save PDF — all floors: every floor as a clean printable plan, saved to Downloads/Smart AI Floor Planner.",
+            "• Save PDF — all floors: every floor as a clean printable plan, saved to Downloads/Chettriz Smart AI Floor Planner.",
             "• Share PDF — all floors: opens Android share sheet (Drive, Gmail, WhatsApp…).",
             "• 📋 Save plan sheet with title block / 📤 Share plan sheet: professional A4-style sheet with drawing frame, north arrow, legend, graphic scale bar and title block (project, floor, carpet area, units, date) — free, no watermark.",
             "• 🌐 Save 360° four-view panorama: in 3D, captures four yaw angles (0°/90°/180°/270°) and saves a combined panorama strip to Pictures.",
             "• 🎨 Style palette from photo: extracts up to 6 dominant colours from any interior photo on-device and applies them to walls, floors and furniture accents (or all at once).",
-            "• Save Floor N plan PNG / Save all floors PNG: renders 2D plans to Pictures/Smart AI Floor Planner (Android 10+) or app storage.",
+            "• Save Floor N plan PNG / Save all floors PNG: renders 2D plans to Pictures/Chettriz Smart AI Floor Planner (Android 10+) or app storage.",
             "• Share floor plan PNG, Save 3D render PNG (from the 3D view, 📷 Render 3D), Export 3D model (.obj, all floors), Export CSV (rooms, walls, openings, items), Share project file (.json).",
             "• If a save fails the app shows the exact error message in a toast — check free space and storage permissions."
         )
@@ -280,7 +280,7 @@ private fun helpSections(): List<HelpSection> = listOf(
             "• Privacy & data safety dialog is in Home → ⚙️ Settings → 🔒 Privacy.",
             "• Support, comments & bug reports: dethlive@gmail.com",
             "• Privacy policy: https://binoy6969.github.io/Binoy6969/",
-            "• Smart AI Floor Planner $APP_VERSION — 100% free, made for Android 7.0+."
+            "• Chettriz Smart AI Floor Planner $APP_VERSION — 100% free, made for Android 7.0+."
         )
     )
 )
@@ -333,7 +333,7 @@ fun HelpSheetContent() {
             Text("Free", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
         Text(
-            "Everything Smart AI Floor Planner can do — tap a section to read the tips.",
+            "Everything Chettriz Smart AI Floor Planner can do — tap a section to read the tips.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -347,7 +347,7 @@ fun HelpSheetContent() {
             item {
                 SelectionContainer {
                     Text(
-                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nSmart AI Floor Planner $APP_VERSION",
+                        "Support: dethlive@gmail.com\nPrivacy policy: https://binoy6969.github.io/Binoy6969/\nChettriz Smart AI Floor Planner $APP_VERSION",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)

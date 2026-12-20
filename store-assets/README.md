@@ -1,4 +1,4 @@
-# Smart AI Floor Planner — Release & Store Assets
+# Chettriz Smart AI Floor Planner — Release & Store Assets
 
 ## Files
 - `play-icon-512.png` — store listing icon (512×512)

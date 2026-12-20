@@ -91,7 +91,7 @@ object GlbExporter {
         scene.put("nodes", sceneNodes)
 
         val root = JSONObject()
-        root.put("asset", JSONObject().put("version", "2.0").put("generator", "Smart AI Floor Planner"))
+        root.put("asset", JSONObject().put("version", "2.0").put("generator", "Chettriz Smart AI Floor Planner"))
         root.put("scene", 0)
         root.put("scenes", JSONArray().put(scene))
         root.put("nodes", JSONArray().put(node))

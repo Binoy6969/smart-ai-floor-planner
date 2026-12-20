@@ -1,4 +1,4 @@
-# Smart AI Floor Planner — Screenshot Pack (real device captures)
+# Chettriz Smart AI Floor Planner — Screenshot Pack (real device captures)
 
 9 real screenshots captured from the installed release build on a phone.
 Each entry gives the file name, store title and a short caption you can paste
@@ -18,7 +18,7 @@ and gesture bar trimmed); full-height 1080-wide versions are in
 **Title:** Start in seconds
 **Caption:** Pick a template, load a ready-made gallery plan, or start blank — all free, no account needed.
 
-Shows: Smart AI Floor Planner home header, hero card (2D & 3D, Free AI, CAD 2D,
+Shows: Chettriz Smart AI Floor Planner home header, hero card (2D & 3D, Free AI, CAD 2D,
 Multi-floor, 3D view), Templates (Studio Apartment 21.00 × 17.06 ft, Cozy Living
 Room 17.06 × 14.44 ft), Gallery designs, My projects, New project button.
 

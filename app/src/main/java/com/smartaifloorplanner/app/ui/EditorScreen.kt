@@ -974,7 +974,7 @@ fun EditorScreen(
                         val file = withContext(Dispatchers.IO) {
                             Exporter.writeExportFile(context, safeFile(project.name) + ".smartaifloorplanner.json", Exporter.projectFileJson(project))
                         }
-                        Exporter.shareFile(context, file, "application/json", "Share Smart AI Floor Planner project")
+                        Exporter.shareFile(context, file, "application/json", "Share Chettriz Smart AI Floor Planner project")
                     }
                     "pdf_save" -> {
                         val path = withContext(Dispatchers.IO) {
@@ -4979,7 +4979,7 @@ private fun EstimateSheet(
             OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text("📤 Share", maxLines = 1) }
         }
         Text(
-            "PNG saves to Pictures/Smart AI Floor Planner • PDF to Downloads/Smart AI Floor Planner • all free, no watermark.",
+            "PNG saves to Pictures/Chettriz Smart AI Floor Planner • PDF to Downloads/Chettriz Smart AI Floor Planner • all free, no watermark.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp)

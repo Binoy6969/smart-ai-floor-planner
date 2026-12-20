@@ -215,7 +215,7 @@ class Assistant(private val context: Context) {
         // Greeting / help
         if (Regex("^(hi|hello|hey|yo|help|what can you do|how do you work)\\b").containsMatchIn(t)) {
             return AssistantReply(
-                "Hi! I'm your free Smart AI Floor Planner assistant. I can design rooms, add furniture, doors, windows, " +
+                "Hi! I'm your free Chettriz Smart AI Floor Planner assistant. I can design rooms, add furniture, doors, windows, " +
                     "stairs and corridors, flip door swings, add partition walls, labels and floors, change colors, resize rooms, " +
                     "add a gabled / hip / shed / flat 3D roof with custom pitch, colour and overhang, draw curved partition walls, pin dimensions, estimate project cost and answer questions. " +
                     "Try: \"Design my bedroom\", \"Add a corridor\", \"Flip the doors outward\" or \"Estimate my project cost\".",
@@ -1121,11 +1121,11 @@ class Assistant(private val context: Context) {
                 setRequestProperty("Authorization", "Bearer ${settings.apiKey.trim()}")
                 if (isOpenRouter) {
                     setRequestProperty("HTTP-Referer", "https://smartaifloorplanner.app")
-                    setRequestProperty("X-Title", "Smart AI Floor Planner")
+                    setRequestProperty("X-Title", "Chettriz Smart AI Floor Planner")
                 }
             }
             val catalogList = Catalog.items.joinToString(", ") { it.name }
-            val system = "You are the built-in free AI assistant of Smart AI Floor Planner, a home design app with a 2D floor plan editor and 3D view. " +
+            val system = "You are the built-in free AI assistant of Chettriz Smart AI Floor Planner, a home design app with a 2D floor plan editor and 3D view. " +
                 "Be concise and friendly (max 3 short sentences). " +
                 "Current project: ${project.name}. Rooms: ${projectSummary(project)}. " +
                 "You can control the app by adding ONE final line starting with 'CMD: ' with commands separated by ' | '. " +

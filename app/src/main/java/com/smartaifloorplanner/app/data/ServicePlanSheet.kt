@@ -220,7 +220,7 @@ object ServicePlanSheet {
         }
         c.drawLine(30f, h - 72f, w - 30f, h - 72f, p(0xFFC9D4F2.toInt(), 1f))
         val date = SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date())
-        c.drawText("SMART AI FLOOR PLANNER  •  ${serviceTitle(plan.kind)}  •  $date", 34f, h - 46f, p(muted, 12f))
+        c.drawText("CHETTRIZ SMART AI FLOOR PLANNER  •  ${serviceTitle(plan.kind)}  •  $date", 34f, h - 46f, p(muted, 12f))
         c.drawText("Design-stage coordination drawing — have a licensed professional review before construction.", 34f, h - 26f, p(muted, 11f))
         return bmp
     }

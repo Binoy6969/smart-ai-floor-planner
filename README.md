@@ -1,10 +1,10 @@
-# Smart AI Floor Planner
+# Chettriz Smart AI Floor Planner
 
 **Free, offline-first AI floor plan, 3D room design and home planner app for Android.**
 No ads, no accounts, no paywalls — 2D/3D views, AI assistant, renders and every export are 100% free.
 
 - **Package:** `com.smartaifloorplanner.app`
-- **Version:** 1.6.2 (versionCode 10) · Android 7.0+ (API 24)
+- **Version:** 1.7.0 (versionCode 11) · Android 7.0+ (API 24)
 - **Tech:** Kotlin + Jetpack Compose, single module, no third-party UI or analytics libraries
 - **Download:** [Releases](../../releases) — APK + AAB
 - **Privacy policy:** https://binoy6969.github.io/Binoy6969/
@@ -75,4 +75,4 @@ The `store-assets/` folder contains the store listing text, 9 real screenshots (
 
 ## License / copyright
 
-© 2026 Smart AI Floor Planner. All rights reserved. Original code and assets.
+© 2026 Chettriz Smart AI Floor Planner. All rights reserved. Original code and assets.

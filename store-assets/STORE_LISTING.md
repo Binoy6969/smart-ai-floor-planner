@@ -1,9 +1,9 @@
-# Smart AI Floor Planner — Store Listing Pack
+# Chettriz Smart AI Floor Planner — Store Listing Pack
 
 ## App identity
-- **App name:** Smart AI Floor Planner (22 characters — fits Play/Indus 30-char title limit)
-- **Package:** com.smartaifloorplanner.app
-- **Version:** 1.6.2 (versionCode 10)
+- **App name:** Chettriz Smart AI Floor Planner (31 characters — one over Play/Indus' 30-char title limit; use "Chettriz Smart AI Planner" (25) as the store title if the console enforces the limit)
+- **Package:** com.smartaifloorplanner.app (unchanged so existing installs update in place)
+- **Version:** 1.7.0 (versionCode 11)
 - **Category:** Art & Design / House & Home (choose closest in Indus dashboard)
 - **Price:** Free
 - **Contains ads:** No
@@ -19,7 +19,7 @@
 Design AI floor plans, 3D rooms, doors, windows, PDF export — 100% free.
 
 ## Full description
-Smart AI Floor Planner is a free, offline-first home and floor plan design app. Draw rooms, resize walls, place doors and windows, furnish every room from a 137-item catalog (including a rooftop design kit), pick from 8 procedural floor finishes, add a configurable roof and view your home in 3D, estimate project cost with a built-in BOQ, and export PDF/PNG/OBJ/CSV plans — with no ads, no subscriptions and no paywalls.
+Chettriz Smart AI Floor Planner is a free, offline-first home and floor plan design app. Draw rooms, resize walls, place doors and windows, furnish every room from a 137-item catalog (including a rooftop design kit), pick from 8 procedural floor finishes, add a configurable roof and view your home in 3D, estimate project cost with a built-in BOQ, and export PDF/PNG/OBJ/CSV plans — with no ads, no subscriptions and no paywalls.
 
 **2D FLOOR PLANS**
 • Draw rooms by dragging on the plan
@@ -66,7 +66,7 @@ Smart AI Floor Planner is a free, offline-first home and floor plan design app. 
 • Style comparison, score breakdown, redesign, vastu/feng shui and accessibility commands in the AI assistant
 • AI Moodboard: export a 1080×1440 concept board (palette, mini plan, notes, key pieces, cost) as PNG, PDF or share — no watermark
 
-**SMART AI ASSISTANT**
+**AI ASSISTANT**
 • Built-in offline assistant — free and works without internet
 • Commands: design whole homes or rooms, makeovers, plan check, lighting moods, add/remove furniture, add corridors, bathrooms, floors, doors, windows, stairs, partition walls and labels
 • Flip door swings, change wall/floor colours and finishes, resize rooms
@@ -148,7 +148,7 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Build release artifacts:
   - `app/build/outputs/bundle/release/app-release.aab` (preferred if store accepts AAB)
   - `app/build/outputs/apk/release/app-release.apk` (universal release APK)
-- [ ] Verify release APK is signed with `keystore/smart-ai-floor-planner-upload.jks` (CN=Smart AI Floor Planner), not Android Debug.
+- [ ] Verify release APK is signed with `keystore/smart-ai-floor-planner-upload.jks` (CN=Chettriz Smart AI Floor Planner), not Android Debug.
 - [ ] Verify release APK contains all 4 ABIs (arm64-v8a, armeabi-v7a, x86, x86_64) or upload AAB.
 - [ ] Install release APK on a real phone and complete full manual smoke test.
 - [x] Real-device screenshots captured (9) — titles/captions in `SCREENSHOTS.md`.
@@ -157,8 +157,15 @@ Captured at 924×2000; `SCREENSHOTS.md` includes a one-command resize to
 - [ ] Back up `keystore/` folder + `keystore/README.txt` passwords safely offline. (done locally — also keep an offline copy)
 - [ ] After production rollout, increment `versionCode` for every future update.
 
+## Release notes (version 1.7.0)
+Chettriz Smart AI Floor Planner 1.7.0 — new name, same free offline app:
+- Rebranded from Smart AI Floor Planner to **Chettriz Smart AI Floor Planner** across the launcher label, Home header, Help, AI assistant, exports, sheets and documentation
+- App package stays `com.smartaifloorplanner.app`, so existing installs update in place and keep their projects
+- Includes all 1.6.2 fixes: obvious ✎ Edit controls on every service point/run/circuit, scrollable edit dialogs, Service plan editor in Pro Tools, batch service sheets, export-sheet feedback, assistant rooftop/empty-project fixes and My Library stale-room handling
+- Still 100% free, offline-first, no ads, no accounts, no paywalls
+
 ## Release notes (version 1.6.2)
-Smart AI Floor Planner 1.6.2 — service-plan editing made obvious and reliable; still 100% free and offline:
+Chettriz Smart AI Floor Planner 1.6.2 — service-plan editing made obvious and reliable; still 100% free and offline:
 - Services sheet: removed the static "Editable" label that looked like a button; every point, run and circuit now has an explicit ✎ Edit button (tapping the card still works too) and a clear instruction line
 - Edit dialogs scroll on small screens / with the keyboard open so all fields (Qty, Load, breaker, notes…) stay reachable
 - ⋮ → Pro Tools → Service plan editor now opens the editable sheet directly; new 📑 All service sheets (batch) saves Sheet + Overlay PNGs for Electrical, Plumbing and Lighting on the current floor in one tap
@@ -170,7 +177,7 @@ Smart AI Floor Planner 1.6.2 — service-plan editing made obvious and reliable;
 - Includes all 1.6.1 fixes (Regenerate feedback/stale warning, exports follow selected kind/floor, My Library placement/colour picker, GIF rotation, assistant fixes)
 
 ## Release notes (version 1.6.1)
-Smart AI Floor Planner 1.6.1 — bug-fix release, still 100% free and offline:
+Chettriz Smart AI Floor Planner 1.6.1 — bug-fix release, still 100% free and offline:
 - Services: Regenerate now confirms visibly (status line + toast), flags plans that are stale after room/wall changes and offers one-tap refresh
 - Service Sheet / Overlay / DXF / Share exports now follow the kind and floor selected in the sheet (previously always Electrical)
 - Service sheet actions scroll on narrow screens; added delete ✕ for points, runs and circuits; blank or invalid numbers keep the previous value
@@ -180,7 +187,7 @@ Smart AI Floor Planner 1.6.1 — bug-fix release, still 100% free and offline:
 - Clear plan also clears stored service plans; leaving the editor flushes the latest change; design variations generate off the UI thread; export failures are reported honestly
 
 ## Release notes (version 1.6.0)
-Smart AI Floor Planner 1.6.0 — advanced editable service plans and a My Library for your own furniture and finishes, still 100% free with no ads or subscriptions:
+Chettriz Smart AI Floor Planner 1.6.0 — advanced editable service plans and a My Library for your own furniture and finishes, still 100% free with no ads or subscriptions:
 - Advanced service plans: edit points, runs and circuits (loads, diversity, cable size, breaker, pipe size, quantities, X/Y in cm) for Electrical / Plumbing / Lighting; saved in the project file
 - Dedicated ⚡ Services button in the top bar and tool dock, plus a full engineering sheet renderer (title block, schematic, symbol legend, circuit/fixture schedule, notes, connected vs diversified load)
 - Service overlay on the plan PNG and service DXF export on POINTS / RUNS / LABELS layers
@@ -189,7 +196,7 @@ Smart AI Floor Planner 1.6.0 — advanced editable service plans and a My Librar
 - Honest scope: photo-to-3D, photoreal cloud renders, credits and collaboration are cloud-only features of other products and remain out of scope
 
 ## Release notes (version 1.5.0)
-Smart AI Floor Planner 1.5.0 — a full set of original Pro Tools (service plans, layer exports, DXF, GLB, blueprint, listing, animated GIF), still 100% free with no ads or subscriptions:
+Chettriz Smart AI Floor Planner 1.5.0 — a full set of original Pro Tools (service plans, layer exports, DXF, GLB, blueprint, listing, animated GIF), still 100% free with no ads or subscriptions:
 - Service plans: deterministic Electrical / Plumbing / Lighting schematics for a floor (load, circuits, legend, notes) rendered over the plan PNG
 - Layer exports: base / walls / openings / furniture / labels PNGs plus a composite, all from one plan frame
 - CAD export: original ASCII DXF (R12) with WALLS / OPENINGS / FURNITURE / LABELS layers (rooms, partitions, openings, furniture footprints, labels, dimensions)
@@ -198,7 +205,7 @@ Smart AI Floor Planner 1.5.0 — a full set of original Pro Tools (service plans
 - Animated GIFs: 2D plan turntable and a 12-angle 3D turntable captured from the 3D view (looping, pure-Kotlin GIF encoder)
 
 ## Release notes (version 1.4.1)
-Smart AI Floor Planner 1.4.1 — rooftop design, catalog fixes and polish, still 100% free with no ads or subscriptions:
+Chettriz Smart AI Floor Planner 1.4.1 — rooftop design, catalog fixes and polish, still 100% free with no ads or subscriptions:
 - Rooftop design in the catalogue: new Rooftop category with Rooftop Deck, Rooftop Parapet, Rooftop Pergola, Rooftop Garden Bed, Solar Panel Array, Water Tank, Rooftop Bar Counter and Skylight (plus Dining Set) — rendered in 2D, 3D and exports
 - New gallery design: Skyline Rooftop — two levels with an open-air deck, pergola lounge, sunset bar, garden beds, solar array, water tank and parapet walls
 - Catalog panel fixes: swipe down on the header to close, tap the dimmed plan to close, keyboard focus clears cleanly on close, category selection updates when reopened, and opening Catalog leaves 3D cleanly
@@ -208,7 +215,7 @@ Smart AI Floor Planner 1.4.1 — rooftop design, catalog fixes and polish, still
 - Fixed unnecessary null assertions in the plan canvas and updated in-app help (dynamic counts)
 
 ## Release notes (version 1.4.0)
-Smart AI Floor Planner 1.4.0 — curved walls, PDF plan import, plan sheets and a new studio layout, still 100% free with no ads or subscriptions:
+Chettriz Smart AI Floor Planner 1.4.0 — curved walls, PDF plan import, plan sheets and a new studio layout, still 100% free with no ads or subscriptions:
 - Curved partition walls: bend any CAD wall into a smooth arc with the midpoint handle or Curve slider; rendered in 2D, 3D and exports
 - Pinned dimensions: new 📐 Dim tool creates permanent dimension annotations with arrows, ticks and labels
 - Configurable roofs in 3D: Gabled, Hip, Shed and Flat types, 8 colours, 10–60° pitch and 0–150 cm eave overhang
@@ -221,7 +228,7 @@ Smart AI Floor Planner 1.4.0 — curved walls, PDF plan import, plan sheets and 
 - Redesigned studio header, tool dock, home create sheet, settings and menu — original layout; all previous features included
 
 ## Release notes (version 1.3.0)
-Smart AI Floor Planner 1.3.0 — smarter free AI and a faster catalog, still no ads or subscriptions:
+Chettriz Smart AI Floor Planner 1.3.0 — smarter free AI and a faster catalog, still no ads or subscriptions:
 - Inline catalog panel: search, All / ★ Favorites / Recent, saved favorites and category chips
 - Long-press drag-and-drop from the catalog onto the plan (furniture drops where you point; doors & windows snap to walls)
 - Full measurements: catalog cards, property bar and edit sheet show W×D×H and footprint; openings show W×H and sill; Reset size button
@@ -233,7 +240,7 @@ Smart AI Floor Planner 1.3.0 — smarter free AI and a faster catalog, still no 
 - Everything from 1.2.0 included
 
 ## Release notes (version 1.2.0)
-Smart AI Floor Planner 1.2.0 — AI-first redesign, still 100% free with no ads or subscriptions:
+Chettriz Smart AI Floor Planner 1.2.0 — AI-first redesign, still 100% free with no ads or subscriptions:
 - Redesigned AI-first Home: working AI Designer prompt card, style chips, quick ideas, live search, style cards and procedural mini floor-plan previews
 - AI Studio in the editor with two tabs: Assistant and AI Studio
 - AI Makeover (12 looks, whole-home or single room) and Refurnish (fresh furniture layout) in one tap
@@ -245,7 +252,7 @@ Smart AI Floor Planner 1.2.0 — AI-first redesign, still 100% free with no ads 
 - Everything from 1.1.0 included
 
 ## Release notes (version 1.1.0)
-Smart AI Floor Planner 1.1.0 — everything free, no ads or subscriptions:
+Chettriz Smart AI Floor Planner 1.1.0 — everything free, no ads or subscriptions:
 - Catalog expanded to 111 original items across 14 categories
 - 10 quick-start templates and 11 gallery designs (incl. L-shaped 2BHK, two-storey Terrace Villa, Yoga Studio, Boutique Hotel Suite, Startup Studio Office)
 - 8 procedural floor finishes (wood, herringbone, tile, marble, terrazzo, concrete, carpet, checkerboard) drawn in 2D and PNG exports
@@ -259,7 +266,7 @@ Smart AI Floor Planner 1.1.0 — everything free, no ads or subscriptions:
 - 7 new Kids, Dining, Dressing, Terrace, Office, Appliance and Lighting furnishing sets
 
 ## Release notes (version 1.0.0)
-First release of Smart AI Floor Planner:
+First release of Chettriz Smart AI Floor Planner:
 - Free 2D floor plan editor with resizable rooms, partitions, doors, windows and passageways
 - Resize and rotate all catalog furniture and structures
 - Built-in offline AI assistant + optional OpenAI/OpenRouter/Groq/Ollama cloud AI

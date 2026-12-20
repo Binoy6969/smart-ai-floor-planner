@@ -8,7 +8,7 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * One curated design style. Every colour, note and layout is original to Smart AI Floor Planner
+ * One curated design style. Every colour, note and layout is original to Chettriz Smart AI Floor Planner
  * and generated procedurally on-device — no third-party content or assets.
  */
 data class StylePreset(

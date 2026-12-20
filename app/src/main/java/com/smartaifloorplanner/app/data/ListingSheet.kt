@@ -24,7 +24,7 @@ object ListingSheet {
         val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD0EAF7.toInt(); typeface = Typeface.DEFAULT_BOLD; textSize = 18f }
         c.drawText("Project: ${project.name}", 60f, top + 90f, sub)
         val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFA5D6FF.toInt(); typeface = Typeface.DEFAULT; textSize = 16f }
-        c.drawText("Smart AI Floor Planner — free, offline", 60f, top + 122f, unitPaint)
+        c.drawText("Chettriz Smart AI Floor Planner — free, offline", 60f, top + 122f, unitPaint)
 
         var y = top + 170f
         fun row(label: String, value: String) {
@@ -59,7 +59,7 @@ object ListingSheet {
 
         // footer
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF90A4AE.toInt(); typeface = Typeface.DEFAULT; textSize = 13f }
-        c.drawText("Free, offline · Smart AI Floor Planner", 60f, h - 50f, footerPaint)
+        c.drawText("Free, offline · Chettriz Smart AI Floor Planner", 60f, h - 50f, footerPaint)
         return bmp
     }
 }

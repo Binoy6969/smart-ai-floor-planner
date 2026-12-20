@@ -779,7 +779,7 @@ fun HomeScreen(
             if (imported == null) {
                 Toast.makeText(
                     context,
-                    "Could not import — choose a Smart AI Floor Planner project .json file",
+                    "Could not import — choose a Chettriz Smart AI Floor Planner project .json file",
                     Toast.LENGTH_LONG
                 ).show()
             } else {
@@ -846,10 +846,10 @@ fun HomeScreen(
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Smart AI Floor Planner",
+                            "Chettriz Smart AI Floor Planner",
                             color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1531,7 +1531,7 @@ private fun SettingsDialog(
                     }
                 }
                 Text(
-                    "OpenAI uses your own key from platform.openai.com/api-keys. Smart AI Floor Planner cannot supply or bundle an OpenAI key — usage is billed by OpenAI to your account. " +
+                    "OpenAI uses your own key from platform.openai.com/api-keys. Chettriz Smart AI Floor Planner cannot supply or bundle an OpenAI key — usage is billed by OpenAI to your account. " +
                         "You can also use a free local Ollama model or any OpenAI-compatible provider.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1620,7 +1620,7 @@ private fun SettingsDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "Smart AI Floor Planner keeps your floor plans, furniture layouts and settings on your device.\n\n" +
+                        "Chettriz Smart AI Floor Planner keeps your floor plans, furniture layouts and settings on your device.\n\n" +
                             "• No account, no ads, no analytics, no tracking SDKs.\n" +
                             "• Only permission used: Internet, for the optional cloud AI feature.\n" +
                             "• Built-in AI Studio, makeovers, plan checks, moodboards and lighting work fully offline on your device.\n" +

@@ -320,8 +320,8 @@ def main():
         f_tag = ImageFont.truetype("/system/fonts/DroidSans-Bold.ttf", 20)
     except Exception:
         f_title = f_sub = f_tag = ImageFont.load_default()
-    fd.text((408, 135), "Smart AI", font=f_title, fill=(245, 250, 255, 255))
-    fd.text((408, 198), "Floor Planner", font=f_title, fill=(145, 225, 255, 255))
+    fd.text((408, 135), "Chettriz", font=f_title, fill=(245, 250, 255, 255))
+    fd.text((408, 198), "Smart AI Floor Planner", font=f_sub, fill=(145, 225, 255, 255))
     fd.text((410, 278), "Design with AI • 2D & 3D • Free PDF export", font=f_sub, fill=(205, 220, 250, 255))
     # chips
     chips = ["AI Assistant", "3D View", "PDF Export", "100% Free"]

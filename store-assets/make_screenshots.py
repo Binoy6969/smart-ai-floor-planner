@@ -73,7 +73,7 @@ def phone_canvas(bg_top, bg_bottom, title, subtitle, accent=(80,170,255)):
     rounded(d, (px1-118, py0+58, px1-62, py0+72), 7, fill=(30, 45, 80, 255))
     return img, d
 
-def editor_topbar(d, x0, x1, y, title="Smart AI Floor Planner", sub="2 floor(s) • 4 rooms • 86.4 m²"):
+def editor_topbar(d, x0, x1, y, title="Chettriz Smart AI Floor Planner", sub="2 floor(s) • 4 rooms • 86.4 m²"):
     rounded(d, (x0, y, x1, y+138), 0, fill=(232, 238, 255, 255))
     d.text((x0+36, y+26), title, font=font(34, True), fill=(18, 42, 102, 255))
     d.text((x0+36, y+78), sub, font=font(22), fill=(68, 85, 122, 255))
@@ -210,7 +210,7 @@ def screenshot_2():
     img, d = phone_canvas((8, 26, 68), (20, 46, 118), "Resize everything", "Rooms • walls • doors • windows • catalog items", (120,225,255))
     x0, x1 = 144, 936
     y = 390
-    editor_topbar(d, x0, x1, y, "Smart AI Floor Planner", "1 floor(s) • 2 rooms • 20.0 m²")
+    editor_topbar(d, x0, x1, y, "Chettriz Smart AI Floor Planner", "1 floor(s) • 2 rooms • 20.0 m²")
     cy0, cy1 = y+138, 1440
     d.rectangle([x0, cy0, x1, cy1], fill=(247, 249, 255, 255))
     for gx in range(x0, x1, 44): d.line([(gx, cy0), (gx, cy1)], fill=(226, 233, 247, 255), width=1)
@@ -271,7 +271,7 @@ def bubble(d, x0, x1, y, txt, user=False, h=120):
         ty += 30
 
 def screenshot_3():
-    img, d = phone_canvas((18, 15, 70), (58, 20, 110), "Smart AI assistant", "Works offline free • optional OpenAI / cloud model", (185,140,255))
+    img, d = phone_canvas((18, 15, 70), (58, 20, 110), "Chettriz AI assistant", "Works offline free • optional OpenAI / cloud model", (185,140,255))
     x0, x1 = 144, 936
     y = 390
     # ai sheet header
@@ -344,7 +344,7 @@ def screenshot_4():
     img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(20)))
     d = ImageDraw.Draw(img)
     rounded(d, (px0, py0, px1, py1), 18, fill=(255, 255, 255, 255), outline=(180, 205, 235, 255), width=3)
-    d.text((px0+24, py0+22), "Smart AI Floor Planner", font=font(22, True), fill=(24, 48, 100, 255))
+    d.text((px0+24, py0+22), "Chettriz Smart AI Floor Planner", font=font(22, True), fill=(24, 48, 100, 255))
     d.text((px0+24, py0+52), "Floor 1 of 2  •  PDF plan", font=font(17), fill=(104, 118, 144, 255))
     # mini plan on pdf
     mp = 0.19
@@ -362,7 +362,7 @@ def screenshot_4():
         d.text((fx+20, 1104), label, font=font(24, True), fill=(255,255,255,255))
         fx += tw + 50
     # export rows
-    rows = [("📄", "Save PDF — all floors", "Downloads/Smart AI Floor Planner"), ("🖼", "Save plan PNG", "Pictures/Smart AI Floor Planner"), ("🧊", "Export 3D model (.obj)", "Share with any 3D app"), ("📊", "Export CSV & project JSON", "Rooms, walls, openings, items")]
+    rows = [("📄", "Save PDF — all floors", "Downloads/Chettriz Smart AI Floor Planner"), ("🖼", "Save plan PNG", "Pictures/Chettriz Smart AI Floor Planner"), ("🧊", "Export 3D model (.obj)", "Share with any 3D app"), ("📊", "Export CSV & project JSON", "Rooms, walls, openings, items")]
     ry = 1185
     for emoji, t1, t2 in rows:
         rounded(d, (x0, ry, x1, ry+96), 24, fill=(255,255,255,255), outline=(205, 226, 245, 255), width=3)

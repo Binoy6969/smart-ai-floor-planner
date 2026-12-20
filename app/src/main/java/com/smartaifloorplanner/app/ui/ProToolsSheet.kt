@@ -73,7 +73,7 @@ fun ProToolsSheet(
             Text("All free", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
         Text(
-            "${project.name} • Floor ${activeFloor + 1} • ${formatArea(project.areaM2(activeFloor), unit)} — every tool is offline, original and free; files go to Pictures/Smart AI Floor Planner or the share sheet.",
+            "${project.name} • Floor ${activeFloor + 1} • ${formatArea(project.areaM2(activeFloor), unit)} — every tool is offline, original and free; files go to Pictures/Chettriz Smart AI Floor Planner or the share sheet.",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant

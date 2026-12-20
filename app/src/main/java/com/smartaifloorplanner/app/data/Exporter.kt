@@ -353,7 +353,7 @@ object Exporter {
         val areaLabel = if (floor != null) "Floor ${floor + 1} area" else "Total area"
         val floorExtra = if (floor == null && project.usedFloorCount() > 1) "  •  ${project.usedFloorCount()} floors" else ""
         c.drawText(
-            "$areaLabel: ${formatArea(totalArea, unit)}  •  ${scopedRooms.size} room(s)  •  ${scopedItems.size} item(s)$floorExtra  •  Smart AI Floor Planner",
+            "$areaLabel: ${formatArea(totalArea, unit)}  •  ${scopedRooms.size} room(s)  •  ${scopedItems.size} item(s)$floorExtra  •  Chettriz Smart AI Floor Planner",
             20f, footerY + 24f, footerPaint
         )
         return bmp
@@ -628,7 +628,7 @@ object Exporter {
         // header band
         c.drawRect(46f, 46f, (w - 46).toFloat(), 200f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy })
         c.drawRect(46f, 190f, (w - 46).toFloat(), 200f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
-        c.drawText("SMART AI FLOOR PLANNER  •  FLOOR PLAN SHEET", 76f, 92f, paint(0xFFB9C8FF.toInt(), 21f, true).apply { letterSpacing = 0.08f })
+        c.drawText("CHETTRIZ SMART AI FLOOR PLANNER  •  FLOOR PLAN SHEET", 76f, 92f, paint(0xFFB9C8FF.toInt(), 21f, true).apply { letterSpacing = 0.08f })
         c.drawText(fitText(project.name, paint(0xFFFFFFFF.toInt(), 46f, true), 760f), 76f, 154f, paint(0xFFFFFFFF.toInt(), 46f, true))
         val floors = project.usedFloorCount()
         c.drawText("FLOOR ${floor + 1} OF $floors", (w - 76).toFloat(), 96f, paint(0xFFFFFFFF.toInt(), 24f, true, Paint.Align.RIGHT))
@@ -728,7 +728,7 @@ object Exporter {
         c.drawRoundRect(RectF(tbL, bandT, tbR, bandB), 12f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy; style = Paint.Style.STROKE; strokeWidth = 2.5f })
         c.drawRect(RectF(tbL, bandT, tbR, bandT + 42f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = navy })
         c.drawText("TITLE BLOCK", tbL + 20f, bandT + 29f, paint(0xFFFFFFFF.toInt(), 17f, true).apply { letterSpacing = 0.08f })
-        c.drawText("SMART AI FLOOR PLANNER", tbR - 20, bandT + 29f, paint(0xFFC9D4F2.toInt(), 15f, true, Paint.Align.RIGHT))
+        c.drawText("CHETTRIZ SMART AI FLOOR PLANNER", tbR - 20, bandT + 29f, paint(0xFFC9D4F2.toInt(), 15f, true, Paint.Align.RIGHT))
 
         val roomsOn = project.rooms.filter { it.floor == floor }
         val areaOn = roomsOn.sumOf { (it.w * it.h / 10000f).toDouble() }.toFloat()
@@ -756,7 +756,7 @@ object Exporter {
         // footer
         c.drawLine(64f, 1694f, (w - 64).toFloat(), 1694f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD3DCEC.toInt(); strokeWidth = 1.5f })
         c.drawText(
-            "Generated offline for free by Smart AI Floor Planner • support: dethlive@gmail.com • No ads, no paywalls, no accounts",
+            "Generated offline for free by Chettriz Smart AI Floor Planner • support: dethlive@gmail.com • No ads, no paywalls, no accounts",
             64f, 1722f, paint(muted, 17f)
         )
         return bmp
@@ -770,7 +770,7 @@ object Exporter {
 
     fun toObj(project: Project): String {
         val sb = StringBuilder()
-        sb.append("# Smart AI Floor Planner 3D export\n# project: ").append(project.name).append('\n')
+        sb.append("# Chettriz Smart AI Floor Planner 3D export\n# project: ").append(project.name).append('\n')
         sb.append("# floors: ").append(project.usedFloorCount()).append(", floor height: ").append(f(project.floorHeight / 100f)).append(" m\n")
         var vIndex = 1
         val wallH = project.wallHeight / 100f
@@ -961,12 +961,12 @@ object Exporter {
                 val values = ContentValues().apply {
                     put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                     put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Smart AI Floor Planner")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Chettriz Smart AI Floor Planner")
                 }
                 val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 if (uri != null) {
                     context.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    "Pictures/Smart AI Floor Planner/$fileName"
+                    "Pictures/Chettriz Smart AI Floor Planner/$fileName"
                 } else "Could not save image"
             } else {
                 val dir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir
@@ -1042,7 +1042,7 @@ object Exporter {
             val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0xFF5B6B8C.toInt(); textSize = 11f; textAlign = Paint.Align.RIGHT
             }
-            canvas.drawText("Floor ${fl + 1} of $floors  •  Smart AI Floor Planner free plan", pageW - margin, margin + 20f, sub)
+            canvas.drawText("Floor ${fl + 1} of $floors  •  Chettriz Smart AI Floor Planner free plan", pageW - margin, margin + 20f, sub)
             val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFDDE6FF.toInt(); strokeWidth = 1.5f }
             canvas.drawLine(margin, margin + 27f, pageW - margin, margin + 27f, line)
             val foot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1051,7 +1051,7 @@ object Exporter {
             val area = project.rooms.filter { it.floor == fl }.sumOf { (it.w * it.h / 10000f).toDouble() }.toFloat()
             val roomCount = project.rooms.count { it.floor == fl }
             canvas.drawText(
-                "Floor ${fl + 1} area ${formatArea(area, unit)}  •  $roomCount room(s)  •  Exported with Smart AI Floor Planner — free & offline",
+                "Floor ${fl + 1} area ${formatArea(area, unit)}  •  $roomCount room(s)  •  Exported with Chettriz Smart AI Floor Planner — free & offline",
                 pageW / 2f, pageH - margin + 2f, foot
             )
             doc.finishPage(page)
@@ -1071,7 +1071,7 @@ object Exporter {
         return f
     }
 
-    /** Saves a PDF into the device Downloads/Smart AI Floor Planner folder (no permissions needed on Android 10+). */
+    /** Saves a PDF into the device Downloads/Chettriz Smart AI Floor Planner folder (no permissions needed on Android 10+). */
     fun savePdfToDownloads(context: Context, project: Project, unit: LengthUnit, name: String): String =
         savePdfBytesToDownloads(context, buildPdf(project, unit), name)
 
@@ -1082,15 +1082,15 @@ object Exporter {
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                     put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Smart AI Floor Planner")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Chettriz Smart AI Floor Planner")
                 }
                 val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 if (uri != null) {
                     context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                    "Downloads/Smart AI Floor Planner/$fileName"
+                    "Downloads/Chettriz Smart AI Floor Planner/$fileName"
                 } else "Could not save PDF"
             } else {
-                val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, "Smart AI Floor Planner").apply { mkdirs() }
+                val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, "Chettriz Smart AI Floor Planner").apply { mkdirs() }
                 val f = File(dir, fileName)
                 f.writeBytes(bytes)
                 f.absolutePath
@@ -1141,7 +1141,7 @@ object Exporter {
         return f
     }
 
-    /** Saves an animated GIF (or any image bytes) into Pictures/Smart AI Floor Planner. */
+    /** Saves an animated GIF (or any image bytes) into Pictures/Chettriz Smart AI Floor Planner. */
     fun saveGifToPictures(context: Context, bytes: ByteArray, name: String): String {
         val fileName = "${safeName(name)}_${System.currentTimeMillis()}.gif"
         return try {
@@ -1149,12 +1149,12 @@ object Exporter {
                 val values = ContentValues().apply {
                     put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                     put(MediaStore.Images.Media.MIME_TYPE, "image/gif")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Smart AI Floor Planner")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Chettriz Smart AI Floor Planner")
                 }
                 val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 if (uri != null) {
                     context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                    "Pictures/Smart AI Floor Planner/$fileName"
+                    "Pictures/Chettriz Smart AI Floor Planner/$fileName"
                 } else "Could not save GIF"
             } else {
                 val dir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.filesDir

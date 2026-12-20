@@ -601,7 +601,7 @@ fun AiStudioTab(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "The moodboard uses the makeover style selected above. PNG saves to Pictures/Smart AI Floor Planner.",
+                    "The moodboard uses the makeover style selected above. PNG saves to Pictures/Chettriz Smart AI Floor Planner.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
